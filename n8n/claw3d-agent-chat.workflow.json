@@ -1,0 +1,147 @@
+{
+  "name": "Claw3D - Agent chat (template)",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "claw3d-chat",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Notify started",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLAW3D_URL }}/api/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.CLAW3D_EVENT_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: \"task.started\", agentId: $(\"Webhook\").item.json.body.agentId, workflowId: $workflow.id, executionId: $execution.id, message: \"Chat: \" + $(\"Webhook\").item.json.body.message.slice(0,80) }) }}"
+      }
+    },
+    {
+      "id": "3",
+      "name": "YOUR AI LOGIC HERE (must output {reply})",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4",
+      "name": "Notify succeeded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLAW3D_URL }}/api/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.CLAW3D_EVENT_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: \"task.succeeded\", agentId: $(\"Webhook\").item.json.body.agentId, workflowId: $workflow.id, executionId: $execution.id, message: \"Chat: \" + $(\"Webhook\").item.json.body.message.slice(0,80) }) }}"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $(\"YOUR AI LOGIC HERE (must output {reply})\").item.json.reply }) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Notify started",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify started": {
+      "main": [
+        [
+          {
+            "node": "YOUR AI LOGIC HERE (must output {reply})",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YOUR AI LOGIC HERE (must output {reply})": {
+      "main": [
+        [
+          {
+            "node": "Notify succeeded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify succeeded": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

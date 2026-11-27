@@ -1,0 +1,1336 @@
+import { armPose, typingArm } from "./poses";
+import { Billboard, Text } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { memo, useMemo, useRef } from "react";
+import * as THREE from "three";
+import { createDefaultAgentAvatarProfile } from "@/lib/avatars/profile";
+import {
+  AGENT_SCALE,
+  WALK_ANIM_SPEED,
+} from "@/features/retro-office/core/constants";
+import { toWorld } from "@/features/retro-office/core/geometry";
+import type {
+  JanitorActor,
+  RenderAgent,
+} from "@/features/retro-office/core/types";
+import { AgentModelProps } from "@/features/retro-office/objects/types";
+
+const MAX_NAMEPLATE_TEXT_LENGTH = 10;
+const MAX_SPEECH_BUBBLE_TEXT_LENGTH = 180;
+const MAX_SPEECH_BUBBLE_LINES = 4;
+
+const formatAgentNameplateText = (value: string): string => {
+  const normalized = value.replace(/\s+/g, " ").trim();
+  if (!normalized) return "";
+  if (normalized.length <= MAX_NAMEPLATE_TEXT_LENGTH) return normalized;
+  const [firstName] = normalized.split(" ");
+  return firstName || normalized;
+};
+
+const flattenSpeechBubbleMarkdown = (value: string) =>
+  value
+    .replace(/```[\s\S]*?```/g, " [code] ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^>\s*/gm, "")
+    .replace(/^[-*+]\s+/gm, "")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/[*_~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const clampSpeechBubbleText = (value: string) => {
+  if (value.length <= MAX_SPEECH_BUBBLE_TEXT_LENGTH) {
+    return { text: value, truncated: false };
+  }
+  const slice = value.slice(0, MAX_SPEECH_BUBBLE_TEXT_LENGTH - 1).trimEnd();
+  return { text: `${slice}…`, truncated: true };
+};
+
+export const AgentModel = memo(function AgentModel({
+  agentId,
+  name,
+  subtitle,
+  status,
+  color,
+  appearance,
+  agentsRef,
+  agentLookupRef,
+  onHover,
+  onUnhover,
+  onClick,
+  onContextMenu,
+  showSpeech = false,
+  speechText = null,
+  suppressSpeechBubble = false,
+}: AgentModelProps) {
+  const groupRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Group>(null);
+  const rightLegRef = useRef<THREE.Group>(null);
+  const statusDotMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const pulseRingRef = useRef<THREE.Mesh>(null);
+  const pulseRingMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const leftEyeRef = useRef<THREE.Mesh>(null);
+  const rightEyeRef = useRef<THREE.Mesh>(null);
+  const leftEyeHighlightRef = useRef<THREE.Mesh>(null);
+  const rightEyeHighlightRef = useRef<THREE.Mesh>(null);
+  const mouthRef = useRef<THREE.Mesh>(null);
+  const leftMouthCornerRef = useRef<THREE.Mesh>(null);
+  const rightMouthCornerRef = useRef<THREE.Mesh>(null);
+  const leftBrowRef = useRef<THREE.Mesh>(null);
+  const rightBrowRef = useRef<THREE.Mesh>(null);
+  const heldPaddleRef = useRef<THREE.Group>(null);
+  const heldPaddleFaceRef = useRef<THREE.MeshStandardMaterial>(null);
+  const heldCleaningToolRef = useRef<THREE.Group>(null);
+  const heldCleaningHeadRef = useRef<THREE.MeshStandardMaterial>(null);
+  const heldBucketRef = useRef<THREE.Group>(null);
+  const heldScrubberRef = useRef<THREE.Group>(null);
+  const speechBubbleRef = useRef<THREE.Group>(null);
+  const speechBubbleMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const awayBubbleRef = useRef<THREE.Group>(null);
+  const bodyMatRef = useRef<THREE.MeshLambertMaterial>(null);
+  const pos = useRef(new THREE.Vector3(0, 0, 0));
+  const resolvedAppearance = useMemo(
+    () => appearance ?? createDefaultAgentAvatarProfile(agentId),
+    [agentId, appearance],
+  );
+
+  useFrame((frameState) => {
+    const agent =
+      agentLookupRef?.current?.get(agentId) ??
+      agentsRef.current?.find((candidate) => candidate.id === agentId);
+    if (!agent || !groupRef.current) return;
+
+    const [wx, , wz] = toWorld(agent.x, agent.y);
+    pos.current.set(wx, 0, wz);
+    groupRef.current.position.lerp(pos.current, 0.15);
+
+    const targetY = agent.facing;
+    let rotDelta = targetY - groupRef.current.rotation.y;
+    while (rotDelta > Math.PI) rotDelta -= Math.PI * 2;
+    while (rotDelta < -Math.PI) rotDelta += Math.PI * 2;
+    groupRef.current.rotation.y += rotDelta * 0.12;
+    const isWorkout = agent.state === "working_out";
+    const isDancing = agent.state === "dancing";
+    const isJanitor = "role" in agent && agent.role === "janitor";
+    const pose = "pose" in agent ? (agent.pose ?? null) : null;
+    const janitorTool = isJanitor
+      ? (agent as RenderAgent & JanitorActor).janitorTool
+      : undefined;
+    const workoutStyle = agent.workoutStyle ?? "lift";
+    const frameValue = agent.frame + (agent.phaseOffset ?? 0) / WALK_ANIM_SPEED;
+    const walkPhase = Math.sin(frameValue * WALK_ANIM_SPEED);
+    const workoutPhase = Math.sin(
+      agent.frame * 0.18 + (agent.phaseOffset ?? 0),
+    );
+    const workoutPushPhase = Math.sin(
+      agent.frame * 0.18 + (agent.phaseOffset ?? 0) + Math.PI / 2,
+    );
+    groupRef.current.rotation.z = 0;
+    groupRef.current.rotation.x =
+      agent.state === "sitting"
+        ? -0.15
+        : isDancing
+          ? Math.sin(agent.frame * 0.18 + (agent.phaseOffset ?? 0)) * 0.06
+          : isWorkout
+            ? workoutStyle === "bike"
+              ? 0.18
+              : workoutStyle === "row"
+                ? -0.12 + Math.max(0, workoutPhase) * 0.08
+                : workoutStyle === "stretch"
+                  ? -0.08
+                  : workoutStyle === "run"
+                    ? 0.08
+                    : workoutStyle === "box"
+                      ? 0.04
+                      : 0.02
+            : agent.pingPongUntil
+              ? 0.08
+              : 0;
+    const bounce =
+      agent.state === "walking"
+        ? Math.sin(frameValue * WALK_ANIM_SPEED) * 0.04
+        : isDancing
+          ? 0.03 +
+            Math.abs(Math.sin(agent.frame * 0.22 + (agent.phaseOffset ?? 0))) *
+              0.05
+          : isWorkout
+            ? workoutStyle === "stretch"
+              ? 0.012 + Math.abs(workoutPhase) * 0.018
+              : workoutStyle === "row"
+                ? 0.015 + Math.abs(workoutPhase) * 0.028
+                : 0.02 + Math.abs(workoutPhase) * 0.04
+            : 0;
+    const breathe =
+      agent.state === "standing" || isWorkout || agent.pingPongUntil
+        ? Math.sin(frameValue * 0.03) * 0.01
+        : 0;
+    groupRef.current.position.y = bounce + breathe;
+    if (pose === "celebrating" && agent.state !== "walking") {
+      groupRef.current.position.y += Math.abs(Math.sin(frameState.clock.elapsedTime * 7)) * 0.05;
+    }
+
+    if (leftArmRef.current) {
+      leftArmRef.current.rotation.x = 0;
+      leftArmRef.current.rotation.y = 0;
+      leftArmRef.current.rotation.z = 0;
+      if (isJanitor && janitorTool !== "broom") {
+        leftArmRef.current.rotation.x = -0.22;
+        leftArmRef.current.rotation.z = -0.08;
+      } else if (agent.state === "walking") {
+        leftArmRef.current.rotation.x = walkPhase * 0.4;
+      } else if (isDancing) {
+        leftArmRef.current.rotation.x =
+          -0.8 + Math.sin(agent.frame * 0.22) * 0.9;
+        leftArmRef.current.rotation.z =
+          -0.45 + Math.cos(agent.frame * 0.16) * 0.18;
+        leftArmRef.current.rotation.y = -0.08;
+        groupRef.current.rotation.z = Math.sin(agent.frame * 0.12) * 0.08;
+      } else if (isWorkout) {
+        if (workoutStyle === "run") {
+          leftArmRef.current.rotation.x = -(0.28 + workoutPhase * 1.05);
+          leftArmRef.current.rotation.z = -0.08;
+        } else if (workoutStyle === "bike") {
+          leftArmRef.current.rotation.x = -(1.05 + workoutPushPhase * 0.16);
+          leftArmRef.current.rotation.z = -0.18;
+          leftArmRef.current.rotation.y = -0.12;
+        } else if (workoutStyle === "row") {
+          leftArmRef.current.rotation.x = -(
+            0.95 -
+            Math.max(0, workoutPhase) * 0.7
+          );
+          leftArmRef.current.rotation.z = -0.16;
+          leftArmRef.current.rotation.y = -0.1;
+        } else if (workoutStyle === "box") {
+          leftArmRef.current.rotation.x = -(
+            0.92 +
+            Math.max(0, workoutPushPhase) * 0.45
+          );
+          leftArmRef.current.rotation.z = -0.52;
+          leftArmRef.current.rotation.y = -0.06;
+          groupRef.current.rotation.z = 0.05;
+        } else if (workoutStyle === "stretch") {
+          leftArmRef.current.rotation.x = -1.58;
+          leftArmRef.current.rotation.z = -0.42;
+          leftArmRef.current.rotation.y = -0.08;
+        } else {
+          leftArmRef.current.rotation.x = -(
+            0.28 +
+            Math.abs(workoutPhase) * 0.28
+          );
+          leftArmRef.current.rotation.z = -0.58;
+          leftArmRef.current.rotation.y = -0.12;
+        }
+      } else if (pose && (agent.state === "sitting" || agent.state === "standing")) {
+        const arm = armPose(pose, "left", frameState.clock.elapsedTime);
+        leftArmRef.current.rotation.x = arm.x;
+        leftArmRef.current.rotation.y = arm.y;
+        leftArmRef.current.rotation.z = arm.z;
+      } else if (agent.pingPongUntil) {
+        leftArmRef.current.rotation.x =
+          0.2 + Math.sin(agent.frame * 0.08) * 0.28;
+      } else if (agent.state === "sitting") {
+        // Working at the desk: hands on the keyboard. Idle: relaxed.
+        leftArmRef.current.rotation.x =
+          agent.status === "working"
+            ? typingArm("left", frameState.clock.elapsedTime, agent.phaseOffset ?? 0).x
+            : 0.3;
+      }
+    }
+    if (rightArmRef.current) {
+      rightArmRef.current.rotation.x = 0;
+      rightArmRef.current.rotation.y = 0;
+      rightArmRef.current.rotation.z = 0;
+      if (isJanitor && janitorTool !== "broom") {
+        rightArmRef.current.rotation.x = -0.95;
+        rightArmRef.current.rotation.y = 0.18;
+        rightArmRef.current.rotation.z = 0.08;
+      } else if (agent.state === "walking") {
+        rightArmRef.current.rotation.x = -walkPhase * 0.4;
+      } else if (isDancing) {
+        rightArmRef.current.rotation.x =
+          -0.8 - Math.sin(agent.frame * 0.22) * 0.9;
+        rightArmRef.current.rotation.z =
+          0.45 - Math.cos(agent.frame * 0.16) * 0.18;
+        rightArmRef.current.rotation.y = 0.08;
+        groupRef.current.rotation.z = Math.sin(agent.frame * 0.12) * 0.08;
+      } else if (isWorkout) {
+        if (workoutStyle === "run") {
+          rightArmRef.current.rotation.x = -(0.28 - workoutPhase * 1.05);
+          rightArmRef.current.rotation.z = 0.08;
+        } else if (workoutStyle === "bike") {
+          rightArmRef.current.rotation.x = -(1.05 - workoutPushPhase * 0.16);
+          rightArmRef.current.rotation.z = 0.18;
+          rightArmRef.current.rotation.y = 0.12;
+        } else if (workoutStyle === "row") {
+          rightArmRef.current.rotation.x = -(
+            0.95 -
+            Math.max(0, -workoutPhase) * 0.7
+          );
+          rightArmRef.current.rotation.z = 0.16;
+          rightArmRef.current.rotation.y = 0.1;
+        } else if (workoutStyle === "box") {
+          rightArmRef.current.rotation.x = -(
+            0.92 +
+            Math.max(0, -workoutPushPhase) * 0.45
+          );
+          rightArmRef.current.rotation.z = 0.52;
+          rightArmRef.current.rotation.y = 0.06;
+          groupRef.current.rotation.z = -0.05;
+        } else if (workoutStyle === "stretch") {
+          rightArmRef.current.rotation.x = -1.58;
+          rightArmRef.current.rotation.z = 0.42;
+          rightArmRef.current.rotation.y = 0.08;
+        } else {
+          rightArmRef.current.rotation.x = -(
+            0.28 +
+            Math.abs(workoutPhase) * 0.28
+          );
+          rightArmRef.current.rotation.z = 0.58;
+          rightArmRef.current.rotation.y = 0.12;
+        }
+      } else if (pose && (agent.state === "sitting" || agent.state === "standing")) {
+        const arm = armPose(pose, "right", frameState.clock.elapsedTime);
+        rightArmRef.current.rotation.x = arm.x;
+        rightArmRef.current.rotation.y = arm.y;
+        rightArmRef.current.rotation.z = arm.z;
+      } else if (agent.pingPongUntil) {
+        rightArmRef.current.rotation.x =
+          0.08 - Math.sin(agent.frame * 0.08) * 0.16;
+      } else if (agent.state === "sitting") {
+        rightArmRef.current.rotation.x =
+          agent.status === "working"
+            ? typingArm("right", frameState.clock.elapsedTime, agent.phaseOffset ?? 0).x
+            : 0.3;
+      }
+    }
+    if (leftLegRef.current) {
+      leftLegRef.current.rotation.x =
+        agent.state === "walking"
+          ? walkPhase * 0.35
+          : isDancing
+            ? Math.sin(agent.frame * 0.22 + (agent.phaseOffset ?? 0)) * 0.35
+            : isWorkout
+              ? workoutStyle === "run"
+                ? workoutPhase * 0.7
+                : workoutStyle === "bike"
+                  ? workoutPhase * 0.82
+                  : workoutStyle === "row"
+                    ? 0.14 + Math.max(0, workoutPhase) * 0.42
+                    : workoutStyle === "stretch"
+                      ? -0.2 + Math.abs(workoutPhase) * 0.08
+                      : workoutStyle === "box"
+                        ? 0.06 + workoutPhase * 0.14
+                        : workoutPhase * 0.18
+              : 0;
+    }
+    if (rightLegRef.current) {
+      rightLegRef.current.rotation.x =
+        agent.state === "walking"
+          ? -walkPhase * 0.35
+          : isDancing
+            ? -Math.sin(agent.frame * 0.22 + (agent.phaseOffset ?? 0)) * 0.35
+            : isWorkout
+              ? workoutStyle === "run"
+                ? -workoutPhase * 0.7
+                : workoutStyle === "bike"
+                  ? -workoutPhase * 0.82
+                  : workoutStyle === "row"
+                    ? 0.14 + Math.max(0, -workoutPhase) * 0.42
+                    : workoutStyle === "stretch"
+                      ? -0.12 + Math.abs(workoutPhase) * 0.08
+                      : workoutStyle === "box"
+                        ? 0.06 - workoutPhase * 0.14
+                        : -workoutPhase * 0.18
+              : 0;
+    }
+
+    const working =
+      agent.state === "sitting" ||
+      isWorkout ||
+      isDancing ||
+      agent.status === "working";
+    const isError = agent.status === "error";
+    const isAway = agent.state === "away";
+
+    if (statusDotMatRef.current) {
+      statusDotMatRef.current.color.set(
+        isError ? "#ef4444" : working ? "#22c55e" : "#f59e0b",
+      );
+    }
+
+    if (pulseRingRef.current && pulseRingMatRef.current) {
+      if (working || isError) {
+        const pulse = (Math.sin(agent.frame * 0.05) + 1) / 2;
+        const scale = isError ? 1.25 + pulse * 0.55 : 1.2 + pulse * 0.8;
+        pulseRingRef.current.scale.setScalar(scale);
+        pulseRingMatRef.current.color.set(isError ? "#ef4444" : "#22c55e");
+        pulseRingMatRef.current.opacity = isError
+          ? 0.7 - pulse * 0.3
+          : 0.55 - pulse * 0.45;
+        pulseRingRef.current.visible = true;
+      } else {
+        pulseRingRef.current.visible = false;
+      }
+    }
+
+    if (awayBubbleRef.current) awayBubbleRef.current.visible = isAway;
+    if (bodyMatRef.current) bodyMatRef.current.opacity = isAway ? 0.45 : 1;
+    if (groupRef.current) {
+      groupRef.current.traverse((child) => {
+        if (
+          child instanceof THREE.Mesh &&
+          child.material instanceof THREE.MeshLambertMaterial
+        ) {
+          child.material.transparent = isAway;
+          child.material.opacity = isAway ? 0.45 : 1;
+        }
+      });
+    }
+
+    const blinkSeed = agentId
+      .split("")
+      .reduce((sum, char) => sum + char.charCodeAt(0), 0);
+    const blinkCycle = isAway ? 180 : isError ? 120 : working ? 170 : 240;
+    const blinkWindow = isAway ? 26 : isError ? 18 : 12;
+    const blinkPhase = (agent.frame + blinkSeed * 17) % blinkCycle;
+    let eyeOpen = isError ? 0.92 : working ? 0.84 : 1.12;
+
+    if (blinkPhase < blinkWindow) {
+      const midpoint = blinkWindow / 2;
+      eyeOpen *= Math.min(1, Math.abs(blinkPhase - midpoint) / midpoint);
+    }
+    if (working) eyeOpen = Math.max(0.48, eyeOpen);
+    if (isError) eyeOpen = Math.max(0.28, eyeOpen);
+    if (isAway) eyeOpen = Math.min(eyeOpen, 0.2);
+
+    const eyeScaleX = isError ? 1.2 : working ? 1.06 : 1.12;
+    const eyeScaleY = Math.max(0.05, eyeOpen);
+    const eyeOffsetY =
+      (working ? -0.006 : 0) +
+      (isError ? -0.004 : 0) +
+      (agent.state === "walking" ? 0.004 : 0) +
+      (isAway ? -0.008 : 0);
+
+    for (const eyeRef of [leftEyeRef, rightEyeRef]) {
+      if (!eyeRef.current) continue;
+      eyeRef.current.scale.x = eyeScaleX;
+      eyeRef.current.scale.y = eyeScaleY;
+      eyeRef.current.position.y = 0.492 + eyeOffsetY;
+    }
+    for (const highlightRef of [leftEyeHighlightRef, rightEyeHighlightRef]) {
+      if (!highlightRef.current) continue;
+      highlightRef.current.visible = eyeOpen > 0.45 && !isAway;
+      highlightRef.current.position.y = 0.496 + eyeOffsetY;
+    }
+
+    if (mouthRef.current) {
+      mouthRef.current.rotation.z = 0;
+      mouthRef.current.position.set(0, 0.468, 0.09);
+      if (isAway) {
+        mouthRef.current.scale.set(0.5, 0.12, 1);
+        mouthRef.current.position.y = 0.465;
+      } else if (isError) {
+        mouthRef.current.scale.set(1.28, 0.16, 1);
+        mouthRef.current.position.y = 0.462;
+      } else if (working) {
+        mouthRef.current.scale.set(0.92, 0.14, 1);
+        mouthRef.current.position.y = 0.469;
+      } else if (agent.state === "walking") {
+        const talkPulse =
+          0.38 + (Math.sin(agent.frame * 0.14 + blinkSeed) + 1) * 0.22;
+        mouthRef.current.scale.set(0.95, talkPulse, 1);
+      } else {
+        mouthRef.current.scale.set(1.35, 0.34, 1);
+        mouthRef.current.position.y = 0.46;
+      }
+    }
+
+    const showSmileCorners =
+      !isAway && !isError && !working && agent.state !== "walking";
+    const showFrownCorners = isError;
+    if (leftMouthCornerRef.current && rightMouthCornerRef.current) {
+      leftMouthCornerRef.current.visible = showSmileCorners || showFrownCorners;
+      rightMouthCornerRef.current.visible =
+        showSmileCorners || showFrownCorners;
+      leftMouthCornerRef.current.position.set(-0.016, 0.468, 0.09);
+      rightMouthCornerRef.current.position.set(0.016, 0.468, 0.09);
+      if (showFrownCorners) {
+        leftMouthCornerRef.current.rotation.z = -0.6;
+        rightMouthCornerRef.current.rotation.z = 0.6;
+        leftMouthCornerRef.current.position.y = 0.459;
+        rightMouthCornerRef.current.position.y = 0.459;
+      } else if (showSmileCorners) {
+        leftMouthCornerRef.current.rotation.z = 0.62;
+        rightMouthCornerRef.current.rotation.z = -0.62;
+        leftMouthCornerRef.current.position.y = 0.47;
+        rightMouthCornerRef.current.position.y = 0.47;
+      }
+    }
+
+    if (leftBrowRef.current && rightBrowRef.current) {
+      leftBrowRef.current.position.y = 0.515;
+      rightBrowRef.current.position.y = 0.515;
+      if (isAway) {
+        leftBrowRef.current.rotation.z = -0.24;
+        rightBrowRef.current.rotation.z = 0.24;
+        leftBrowRef.current.position.y = 0.508;
+        rightBrowRef.current.position.y = 0.508;
+      } else if (isError) {
+        leftBrowRef.current.rotation.z = 0.42;
+        rightBrowRef.current.rotation.z = -0.42;
+        leftBrowRef.current.position.y = 0.512;
+        rightBrowRef.current.position.y = 0.512;
+      } else if (working) {
+        leftBrowRef.current.rotation.z = 0.3;
+        rightBrowRef.current.rotation.z = -0.3;
+      } else {
+        leftBrowRef.current.rotation.z = -0.18;
+        rightBrowRef.current.rotation.z = 0.18;
+        leftBrowRef.current.position.y = 0.52;
+        rightBrowRef.current.position.y = 0.52;
+      }
+    }
+
+    const ambientBubbleVisible =
+      (!suppressSpeechBubble && isError) ||
+      (!isAway &&
+        !suppressSpeechBubble &&
+        !working &&
+        !isError &&
+        agent.state === "standing" &&
+        (agent.frame + blinkSeed * 11) % 320 < 42);
+    const bumpTalking = (agent.bumpTalkUntil ?? 0) > Date.now();
+
+    if (speechBubbleRef.current) {
+      const bubbleVisible =
+        !suppressSpeechBubble &&
+        (showSpeech || bumpTalking || ambientBubbleVisible);
+      speechBubbleRef.current.visible = bubbleVisible;
+      if (bubbleVisible) {
+        if (showSpeech && speechText?.trim()) {
+          speechBubbleRef.current.scale.setScalar(1);
+        } else {
+          const pulseBase = isError
+            ? 1.06
+            : showSpeech || bumpTalking
+              ? 1.03
+              : 0.98;
+          const pulse =
+            pulseBase + Math.sin(agent.frame * (isError ? 0.18 : 0.12)) * 0.06;
+          speechBubbleRef.current.scale.setScalar(pulse);
+        }
+      }
+    }
+
+    if (speechBubbleMatRef.current) {
+      speechBubbleMatRef.current.color.set(
+        isError ? "#3a1016" : working ? "#1d2a17" : "#1a2030",
+      );
+      speechBubbleMatRef.current.opacity = isError ? 0.97 : 0.92;
+    }
+
+    if (heldPaddleRef.current) {
+      const isPlaying = agent.pingPongUntil !== undefined;
+      heldPaddleRef.current.visible = isPlaying;
+      if (isPlaying) {
+        const swing = Math.sin(agent.frame * 0.08);
+        heldPaddleRef.current.position.set(-0.01, -0.21, 0.07 + swing * 0.015);
+        heldPaddleRef.current.rotation.set(-0.55 + swing * 0.1, 0.25, -0.35);
+      }
+    }
+
+    if (heldPaddleFaceRef.current) {
+      heldPaddleFaceRef.current.color.set(
+        agent.pingPongSide === 0 ? "#1f4fa8" : "#c53b30",
+      );
+    }
+
+    if (heldCleaningToolRef.current) {
+      const showBroom = isJanitor && janitorTool === "broom";
+      heldCleaningToolRef.current.visible = showBroom;
+      if (showBroom) {
+        const sweep =
+          agent.state === "walking" ? Math.sin(agent.frame * 0.08) * 0.08 : 0;
+        heldCleaningToolRef.current.position.set(
+          -0.02,
+          -0.2,
+          0.08 + sweep * 0.06,
+        );
+        heldCleaningToolRef.current.rotation.set(-0.8, 0.18, -0.18);
+      }
+    }
+
+    if (heldCleaningHeadRef.current) {
+      heldCleaningHeadRef.current.color.set("#facc15");
+    }
+
+    if (heldBucketRef.current) {
+      const showVacuum = isJanitor && janitorTool === "vacuum";
+      heldBucketRef.current.visible = showVacuum;
+      if (showVacuum) {
+        heldBucketRef.current.position.set(-0.08, -0.1, 0.18);
+        heldBucketRef.current.rotation.set(-0.32, 0.22, -0.38);
+      }
+    }
+
+    if (heldScrubberRef.current) {
+      const showScrubber = isJanitor && janitorTool === "floor_scrubber";
+      heldScrubberRef.current.visible = showScrubber;
+      if (showScrubber) {
+        heldScrubberRef.current.position.set(-0.1, -0.08, 0.2);
+        heldScrubberRef.current.rotation.set(-0.28, 0.18, -0.42);
+      }
+    }
+  });
+
+  const skin = resolvedAppearance.body.skinTone;
+  const topColor = resolvedAppearance.clothing.topColor;
+  const trouserColor = resolvedAppearance.clothing.bottomColor;
+  const shoeColor = resolvedAppearance.clothing.shoesColor;
+  const hairColor = resolvedAppearance.hair.color;
+  const hairStyle = resolvedAppearance.hair.style;
+  const topStyle = resolvedAppearance.clothing.topStyle;
+  const bottomStyle = resolvedAppearance.clothing.bottomStyle;
+  const hatStyle = resolvedAppearance.accessories.hatStyle;
+  const showGlasses = resolvedAppearance.accessories.glasses;
+  const showHeadset = resolvedAppearance.accessories.headset;
+  const showBackpack = resolvedAppearance.accessories.backpack;
+  const accessoryColor = topColor;
+  const sleeveColor = topStyle === "jacket" ? "#dbe4ff" : topColor;
+  const cuffColor = topStyle === "hoodie" ? "#d1d5db" : sleeveColor;
+  const topAccentColor = topStyle === "jacket" ? "#1f2937" : cuffColor;
+
+  const faceTexture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return new THREE.CanvasTexture(canvas);
+
+    ctx.fillStyle = skin;
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    ctx.fillRect(0, 0, 64, 10);
+    ctx.fillStyle = "rgba(196,122,84,0.18)";
+    ctx.beginPath();
+    ctx.arc(18, 38, 7, 0, Math.PI * 2);
+    ctx.arc(46, 38, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#d8a06e";
+    ctx.fillRect(30, 28, 4, 10);
+    ctx.fillRect(29, 37, 6, 2);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    return texture;
+  }, [skin]);
+
+  const resolvedSpeechText =
+    showSpeech && speechText?.trim()
+      ? speechText.trim()
+      : status === "error"
+        ? "error"
+        : "...";
+  const activeSpeechBubble = showSpeech && Boolean(speechText?.trim());
+  const normalizedSpeechBubbleText = activeSpeechBubble
+    ? flattenSpeechBubbleMarkdown(resolvedSpeechText)
+    : resolvedSpeechText;
+  const speechBubblePreview = activeSpeechBubble
+    ? clampSpeechBubbleText(normalizedSpeechBubbleText)
+    : { text: normalizedSpeechBubbleText, truncated: false };
+  const speechBubbleDisplayText = speechBubblePreview.text;
+  const speechBubbleWasTruncated = speechBubblePreview.truncated;
+  const speechBubbleTextLength = speechBubbleDisplayText.length;
+  const speechBubbleWidth = activeSpeechBubble
+    ? Math.min(4.6, Math.max(1.8, 1.55 + speechBubbleTextLength * 0.018))
+    : 0.36;
+  const speechBubblePaddingX = activeSpeechBubble ? 0.34 : 0.06;
+  const speechBubblePaddingY = activeSpeechBubble ? 0.3 : 0.06;
+  const speechBubbleMaxWidth = Math.max(
+    0.24,
+    speechBubbleWidth - speechBubblePaddingX,
+  );
+  const estimatedSpeechCharsPerLine = activeSpeechBubble
+    ? Math.max(10, Math.floor(speechBubbleMaxWidth * 7))
+    : 8;
+  const estimatedSpeechLines = activeSpeechBubble
+    ? Math.max(
+        1,
+        Math.min(
+          MAX_SPEECH_BUBBLE_LINES,
+          Math.ceil(speechBubbleTextLength / estimatedSpeechCharsPerLine),
+        ),
+      )
+    : 1;
+  const speechBubbleHeight = activeSpeechBubble
+    ? Math.max(0.72, estimatedSpeechLines * 0.26 + speechBubblePaddingY)
+    : 0.2;
+  const speechBubbleFontSize = activeSpeechBubble
+    ? speechBubbleTextLength > 110
+      ? 0.188
+      : speechBubbleTextLength > 70
+        ? 0.2
+        : 0.216
+    : 0.13;
+  const speechBubbleTextColor = activeSpeechBubble
+    ? "#f8fafc"
+    : status === "error"
+      ? "#ff9aa5"
+      : status === "working"
+        ? "#b9f99d"
+        : "#a0c8ff";
+  const speechBubbleBorderColor = activeSpeechBubble
+    ? status === "error"
+      ? "#ff7f93"
+      : status === "working"
+        ? "#93f57d"
+        : "#8dc4ff"
+    : "transparent";
+  const speechBubbleBorderInset = activeSpeechBubble ? 0.03 : 0;
+  const nameplateText = name ? formatAgentNameplateText(name) : "";
+  const subtitleText = typeof subtitle === "string" ? subtitle.trim() : "";
+  const nameplateFontSize =
+    nameplateText.length > 9 ? 0.118 : nameplateText.length > 7 ? 0.13 : 0.144;
+
+  return (
+    <group
+      ref={groupRef}
+      scale={[AGENT_SCALE, AGENT_SCALE, AGENT_SCALE]}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        onHover?.(agentId);
+      }}
+      onPointerOut={() => onUnhover?.()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.(agentId);
+      }}
+      onContextMenu={(event) => {
+        event.stopPropagation();
+        const nativeEvent = event.nativeEvent as MouseEvent;
+        onContextMenu?.(agentId, nativeEvent.clientX, nativeEvent.clientY);
+      }}
+    >
+      {/* Shadow blob */}
+      <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.13, 20]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.18} />
+      </mesh>
+
+      {/* ── LEGS – capsule-like with rounded ends (Sims style) ── */}
+      <group ref={rightLegRef} position={[-0.052, 0.09, 0]}>
+        {/* Upper leg */}
+        <mesh position={[0, 0.05, 0]}>
+          <capsuleGeometry args={[0.038, 0.09, 6, 14]} />
+          <meshLambertMaterial color={trouserColor} />
+        </mesh>
+        {/* Lower leg */}
+        <mesh position={[0, -0.055, 0]}>
+          <capsuleGeometry args={[0.032, 0.07, 6, 14]} />
+          <meshLambertMaterial color={bottomStyle === "shorts" ? skin : trouserColor} />
+        </mesh>
+        {/* Shoe – chunky rounded block */}
+        <mesh position={[0, -0.118, 0.012]}>
+          <capsuleGeometry args={[0.032, 0.062, 4, 10]} />
+          <meshLambertMaterial color={shoeColor} />
+        </mesh>
+        {/* Shoe toe */}
+        <mesh position={[0, -0.118, 0.052]}>
+          <sphereGeometry args={[0.028, 10, 8]} />
+          <meshLambertMaterial color={shoeColor} />
+        </mesh>
+      </group>
+
+      <group ref={leftLegRef} position={[0.052, 0.09, 0]}>
+        <mesh position={[0, 0.05, 0]}>
+          <capsuleGeometry args={[0.038, 0.09, 6, 14]} />
+          <meshLambertMaterial color={trouserColor} />
+        </mesh>
+        <mesh position={[0, -0.055, 0]}>
+          <capsuleGeometry args={[0.032, 0.07, 6, 14]} />
+          <meshLambertMaterial color={bottomStyle === "shorts" ? skin : trouserColor} />
+        </mesh>
+        <mesh position={[0, -0.118, 0.012]}>
+          <capsuleGeometry args={[0.032, 0.062, 4, 10]} />
+          <meshLambertMaterial color={shoeColor} />
+        </mesh>
+        <mesh position={[0, -0.118, 0.052]}>
+          <sphereGeometry args={[0.028, 10, 8]} />
+          <meshLambertMaterial color={shoeColor} />
+        </mesh>
+      </group>
+
+      {/* ── BACKPACK ── */}
+      {showBackpack ? (
+        <group position={[0, 0.28, -0.085]}>
+          <mesh>
+            <capsuleGeometry args={[0.07, 0.12, 4, 10]} />
+            <meshLambertMaterial color={accessoryColor} />
+          </mesh>
+          <mesh position={[-0.055, 0.02, 0.028]}>
+            <capsuleGeometry args={[0.008, 0.14, 4, 8]} />
+            <meshLambertMaterial color="#cbd5e1" />
+          </mesh>
+          <mesh position={[0.055, 0.02, 0.028]}>
+            <capsuleGeometry args={[0.008, 0.14, 4, 8]} />
+            <meshLambertMaterial color="#cbd5e1" />
+          </mesh>
+        </group>
+      ) : null}
+
+      {/* ── TORSO – slightly tapering capsule body (Sims-style) ── */}
+      <mesh position={[0, 0.285, 0]}>
+        <capsuleGeometry args={[0.095, 0.18, 6, 16]} />
+        <meshLambertMaterial ref={bodyMatRef} color={topColor} />
+      </mesh>
+      {/* Collar / neckline detail */}
+      <mesh position={[0, 0.375, 0.07]}>
+        <capsuleGeometry args={[0.025, 0.04, 4, 10]} />
+        <meshLambertMaterial color={topAccentColor} />
+      </mesh>
+      {topStyle === "hoodie" ? (
+        <>
+          {/* Hood back */}
+          <mesh position={[0, 0.36, -0.055]}>
+            <sphereGeometry args={[0.07, 10, 8]} />
+            <meshLambertMaterial color={topColor} />
+          </mesh>
+          {/* Pouch pocket */}
+          <mesh position={[0, 0.24, 0.1]}>
+            <capsuleGeometry args={[0.04, 0.045, 4, 10]} />
+            <meshLambertMaterial color={cuffColor} />
+          </mesh>
+        </>
+      ) : null}
+      {topStyle === "jacket" ? (
+        <>
+          {/* Lapels */}
+          <mesh position={[-0.038, 0.32, 0.098]}>
+            <boxGeometry args={[0.04, 0.09, 0.012]} />
+            <meshLambertMaterial color={topAccentColor} />
+          </mesh>
+          <mesh position={[0.038, 0.32, 0.098]}>
+            <boxGeometry args={[0.04, 0.09, 0.012]} />
+            <meshLambertMaterial color={topAccentColor} />
+          </mesh>
+          {/* Button strip */}
+          <mesh position={[0, 0.28, 0.1]}>
+            <boxGeometry args={[0.016, 0.16, 0.01]} />
+            <meshLambertMaterial color="#f8fafc" />
+          </mesh>
+        </>
+      ) : null}
+
+      {/* ── RIGHT ARM – rounded capsule ── */}
+      <group ref={rightArmRef} position={[-0.13, 0.31, 0]}>
+        {/* Upper arm */}
+        <mesh position={[0, -0.07, 0]}>
+          <capsuleGeometry args={[0.034, 0.1, 6, 12]} />
+          <meshLambertMaterial color={sleeveColor} />
+        </mesh>
+        {/* Forearm */}
+        <mesh position={[0, -0.175, 0]}>
+          <capsuleGeometry args={[0.028, 0.08, 6, 12]} />
+          <meshLambertMaterial color={topStyle === "hoodie" ? cuffColor : sleeveColor} />
+        </mesh>
+        {/* Hand */}
+        <mesh position={[0, -0.24, 0]}>
+          <sphereGeometry args={[0.028, 12, 10]} />
+          <meshLambertMaterial color={skin} />
+        </mesh>
+
+        {/* Ping-pong paddle */}
+        <group ref={heldPaddleRef} position={[-0.01, -0.21, 0.07]} visible={false}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.042, 0.042, 0.012, 18]} />
+            <meshStandardMaterial ref={heldPaddleFaceRef} color="#c53b30" roughness={0.72} />
+          </mesh>
+          <mesh position={[0, -0.045, -0.015]} rotation={[0.12, 0, 0]}>
+            <boxGeometry args={[0.014, 0.07, 0.014]} />
+            <meshStandardMaterial color="#c59a68" roughness={0.74} />
+          </mesh>
+        </group>
+
+        {/* Cleaning broom */}
+        <group ref={heldCleaningToolRef} position={[-0.02, -0.2, 0.08]} rotation={[-0.8, 0.18, -0.18]} visible={false}>
+          <mesh position={[0, -0.13, 0]}>
+            <boxGeometry args={[0.012, 0.28, 0.012]} />
+            <meshStandardMaterial color="#9a6b3c" roughness={0.76} />
+          </mesh>
+          <mesh position={[0, -0.28, 0.012]}>
+            <boxGeometry args={[0.09, 0.028, 0.03]} />
+            <meshStandardMaterial ref={heldCleaningHeadRef} color="#facc15" roughness={0.68} />
+          </mesh>
+        </group>
+
+        {/* Vacuum cleaner */}
+        <group ref={heldBucketRef} position={[-0.08, -0.1, 0.18]} visible={false}>
+          <mesh position={[0, -0.02, 0]}>
+            <boxGeometry args={[0.015, 0.3, 0.015]} />
+            <meshStandardMaterial color="#555" roughness={0.72} />
+          </mesh>
+          <mesh position={[0.025, -0.16, 0]}>
+            <boxGeometry args={[0.08, 0.12, 0.07]} />
+            <meshStandardMaterial color="#dc2626" roughness={0.48} />
+          </mesh>
+          <mesh position={[0.05, -0.24, 0.02]}>
+            <boxGeometry args={[0.11, 0.024, 0.06]} />
+            <meshStandardMaterial color="#1f2937" roughness={0.65} />
+          </mesh>
+          <mesh position={[0.02, -0.11, 0.035]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.03, 0.005, 10, 18, Math.PI]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.36} metalness={0.18} />
+          </mesh>
+        </group>
+
+        {/* Floor scrubber */}
+        <group ref={heldScrubberRef} position={[-0.1, -0.08, 0.2]} visible={false}>
+          <mesh position={[0, -0.02, 0]}>
+            <boxGeometry args={[0.015, 0.32, 0.015]} />
+            <meshStandardMaterial color="#777" roughness={0.7} />
+          </mesh>
+          <mesh position={[0.035, -0.17, 0]}>
+            <boxGeometry args={[0.085, 0.08, 0.065]} />
+            <meshStandardMaterial color="#f59e0b" roughness={0.46} />
+          </mesh>
+          <mesh position={[0.06, -0.27, 0.02]} rotation={[-Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.075, 0.075, 0.018, 24]} />
+            <meshStandardMaterial color="#0ea5e9" roughness={0.52} />
+          </mesh>
+          <mesh position={[0.06, -0.23, 0.02]}>
+            <boxGeometry args={[0.12, 0.018, 0.07]} />
+            <meshStandardMaterial color="#1f2937" roughness={0.6} />
+          </mesh>
+        </group>
+      </group>
+
+      {/* ── LEFT ARM ── */}
+      <group ref={leftArmRef} position={[0.13, 0.31, 0]}>
+        <mesh position={[0, -0.07, 0]}>
+          <capsuleGeometry args={[0.034, 0.1, 6, 12]} />
+          <meshLambertMaterial color={sleeveColor} />
+        </mesh>
+        <mesh position={[0, -0.175, 0]}>
+          <capsuleGeometry args={[0.028, 0.08, 6, 12]} />
+          <meshLambertMaterial color={topStyle === "hoodie" ? cuffColor : sleeveColor} />
+        </mesh>
+        <mesh position={[0, -0.24, 0]}>
+          <sphereGeometry args={[0.028, 12, 10]} />
+          <meshLambertMaterial color={skin} />
+        </mesh>
+      </group>
+
+      {/* ── NECK ── */}
+      <mesh position={[0, 0.405, 0]}>
+        <capsuleGeometry args={[0.038, 0.04, 4, 10]} />
+        <meshLambertMaterial color={skin} />
+      </mesh>
+
+      {/* ── HEAD – sphere (Sims hallmark!) ── */}
+      <mesh position={[0, 0.49, 0]}>
+        <sphereGeometry args={[0.095, 20, 16]} />
+        <meshLambertMaterial attach="material-0" color={skin} />
+      </mesh>
+      {/* ── HAIR – sphere-based for round Sims head (y=0.49, r=0.095) ── */}
+      {hairStyle === "short" ? (
+        <mesh position={[0, 0.555, 0]}>
+          <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+          <meshLambertMaterial color={hairColor} side={2} />
+        </mesh>
+      ) : null}
+      {hairStyle === "parted" ? (
+        <>
+          <mesh position={[0, 0.555, 0]}>
+            <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshLambertMaterial color={hairColor} side={2} />
+          </mesh>
+          <mesh position={[-0.03, 0.59, 0.015]} rotation={[0.1, 0, -0.22]}>
+            <capsuleGeometry args={[0.016, 0.07, 4, 8]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+        </>
+      ) : null}
+      {hairStyle === "spiky" ? (
+        <>
+          <mesh position={[0, 0.555, 0]}>
+            <sphereGeometry args={[0.088, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshLambertMaterial color={hairColor} side={2} />
+          </mesh>
+          <mesh position={[-0.045, 0.6, 0.01]} rotation={[0, 0, -0.28]}>
+            <capsuleGeometry args={[0.016, 0.055, 4, 8]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+          <mesh position={[0, 0.615, 0.01]}>
+            <capsuleGeometry args={[0.016, 0.065, 4, 8]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+          <mesh position={[0.045, 0.6, 0.01]} rotation={[0, 0, 0.28]}>
+            <capsuleGeometry args={[0.016, 0.055, 4, 8]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+        </>
+      ) : null}
+      {hairStyle === "bun" ? (
+        <>
+          <mesh position={[0, 0.555, 0]}>
+            <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshLambertMaterial color={hairColor} side={2} />
+          </mesh>
+          <mesh position={[0, 0.59, -0.06]}>
+            <sphereGeometry args={[0.038, 14, 12]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+        </>
+      ) : null}
+      {hairStyle === "buzz" ? (
+        <mesh position={[0, 0.542, 0]}>
+          <sphereGeometry args={[0.088, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.45]} />
+          <meshLambertMaterial color={hairColor} side={2} />
+        </mesh>
+      ) : null}
+      {hairStyle === "long" ? (
+        <>
+          <mesh position={[0, 0.555, 0]}>
+            <sphereGeometry args={[0.092, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshLambertMaterial color={hairColor} side={2} />
+          </mesh>
+          <mesh position={[0, 0.44, -0.085]}>
+            <capsuleGeometry args={[0.052, 0.19, 4, 10]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+          <mesh position={[-0.088, 0.44, -0.02]}>
+            <capsuleGeometry args={[0.025, 0.18, 4, 8]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+          <mesh position={[0.088, 0.44, -0.02]}>
+            <capsuleGeometry args={[0.025, 0.18, 4, 8]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+        </>
+      ) : null}
+      {hairStyle === "ponytail" ? (
+        <>
+          <mesh position={[0, 0.555, 0]}>
+            <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshLambertMaterial color={hairColor} side={2} />
+          </mesh>
+          <mesh position={[0, 0.5, -0.11]} rotation={[0.35, 0, 0]}>
+            <capsuleGeometry args={[0.022, 0.1, 4, 10]} />
+            <meshLambertMaterial color={hairColor} />
+          </mesh>
+        </>
+      ) : null}
+      {hairStyle === "curly" ? (
+        <>
+          {(
+            [
+              [0, 0.586, 0.015],
+              [-0.058, 0.568, 0.025],
+              [0.058, 0.568, 0.025],
+              [-0.065, 0.552, -0.04],
+              [0.065, 0.552, -0.04],
+              [0, 0.555, -0.065],
+              [-0.04, 0.582, -0.055],
+              [0.04, 0.582, -0.055],
+            ] as const
+          ).map(([x, y, z]) => (
+            <mesh key={`${x}-${y}-${z}`} position={[x, y, z]}>
+              <sphereGeometry args={[0.045, 10, 10]} />
+              <meshLambertMaterial color={hairColor} />
+            </mesh>
+          ))}
+        </>
+      ) : null}
+
+      {/* ── HAT accessories – adjusted for sphere head top ~0.585 ── */}
+      {hatStyle === "cap" ? (
+        <>
+          {/* Cap crown – half-sphere */}
+          <mesh position={[0, 0.572, 0]}>
+            <sphereGeometry args={[0.098, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6]} />
+            <meshLambertMaterial color={accessoryColor} side={2} />
+          </mesh>
+          {/* Brim */}
+          <mesh position={[0, 0.49, 0.072]} rotation={[0.32, 0, 0]}>
+            <capsuleGeometry args={[0.045, 0.045, 4, 10]} />
+            <meshLambertMaterial color={accessoryColor} />
+          </mesh>
+        </>
+      ) : null}
+      {hatStyle === "beanie" ? (
+        <>
+          <mesh position={[0, 0.568, 0]}>
+            <sphereGeometry args={[0.1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
+            <meshLambertMaterial color={accessoryColor} side={2} />
+          </mesh>
+          {/* Pom-pom */}
+          <mesh position={[0, 0.618, 0]}>
+            <sphereGeometry args={[0.028, 10, 8]} />
+            <meshLambertMaterial color={accessoryColor} />
+          </mesh>
+        </>
+      ) : null}
+
+      {/* ── HEADSET ── */}
+      {showHeadset ? (
+        <>
+          <mesh position={[0, 0.555, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <torusGeometry args={[0.095, 0.009, 8, 24, Math.PI]} />
+            <meshLambertMaterial color="#94a3b8" />
+          </mesh>
+          <mesh position={[-0.106, 0.49, 0]}>
+            <capsuleGeometry args={[0.016, 0.03, 4, 8]} />
+            <meshLambertMaterial color="#475569" />
+          </mesh>
+          <mesh position={[0.106, 0.49, 0]}>
+            <capsuleGeometry args={[0.016, 0.03, 4, 8]} />
+            <meshLambertMaterial color="#475569" />
+          </mesh>
+          <mesh position={[0.09, 0.44, 0.06]} rotation={[0.25, 0.25, -0.4]}>
+            <boxGeometry args={[0.012, 0.06, 0.012]} />
+            <meshLambertMaterial color="#94a3b8" />
+          </mesh>
+        </>
+      ) : null}
+
+      {/* ── EYEBROWS – on sphere surface at ~y=0.515, z=0.088 ── */}
+      <mesh ref={leftBrowRef} position={[-0.038, 0.515, 0.085]}>
+        <capsuleGeometry args={[0.005, 0.034, 4, 6]} />
+        <meshBasicMaterial color="#342016" />
+      </mesh>
+      <mesh ref={rightBrowRef} position={[0.038, 0.515, 0.085]}>
+        <capsuleGeometry args={[0.005, 0.034, 4, 6]} />
+        <meshBasicMaterial color="#342016" />
+      </mesh>
+
+      {/* ── EYES – sphere whites + iris for Sims look ── */}
+      {/* White of left eye */}
+      <mesh ref={leftEyeRef} position={[-0.038, 0.492, 0.088]}>
+        <sphereGeometry args={[0.016, 10, 8]} />
+        <meshBasicMaterial color="#f0f0f0" />
+      </mesh>
+      {/* Iris/pupil left */}
+      <mesh position={[-0.038, 0.492, 0.1]}>
+        <circleGeometry args={[0.009, 10]} />
+        <meshBasicMaterial color="#1a1a2e" />
+      </mesh>
+      {/* Highlight left */}
+      <mesh ref={leftEyeHighlightRef} position={[-0.033, 0.496, 0.102]}>
+        <circleGeometry args={[0.0035, 6]} />
+        <meshBasicMaterial color="#fff" />
+      </mesh>
+
+      {/* White of right eye */}
+      <mesh ref={rightEyeRef} position={[0.038, 0.492, 0.088]}>
+        <sphereGeometry args={[0.016, 10, 8]} />
+        <meshBasicMaterial color="#f0f0f0" />
+      </mesh>
+      {/* Iris/pupil right */}
+      <mesh position={[0.038, 0.492, 0.1]}>
+        <circleGeometry args={[0.009, 10]} />
+        <meshBasicMaterial color="#1a1a2e" />
+      </mesh>
+      {/* Highlight right */}
+      <mesh ref={rightEyeHighlightRef} position={[0.043, 0.496, 0.102]}>
+        <circleGeometry args={[0.0035, 6]} />
+        <meshBasicMaterial color="#fff" />
+      </mesh>
+
+      {/* ── GLASSES ── */}
+      {showGlasses ? (
+        <>
+          <mesh position={[-0.038, 0.492, 0.098]}>
+            <torusGeometry args={[0.018, 0.0045, 6, 14]} />
+            <meshBasicMaterial color="#111827" />
+          </mesh>
+          <mesh position={[0.038, 0.492, 0.098]}>
+            <torusGeometry args={[0.018, 0.0045, 6, 14]} />
+            <meshBasicMaterial color="#111827" />
+          </mesh>
+          <mesh position={[0, 0.492, 0.098]}>
+            <capsuleGeometry args={[0.0035, 0.015, 4, 6]} />
+            <meshBasicMaterial color="#111827" />
+          </mesh>
+        </>
+      ) : null}
+
+      {/* ── MOUTH – curved arc for Sims smile ── */}
+      <mesh ref={mouthRef} position={[0, 0.468, 0.09]}>
+        <torusGeometry args={[0.016, 0.004, 6, 10, Math.PI]} />
+        <meshBasicMaterial color="#c0605a" />
+      </mesh>
+      <mesh ref={leftMouthCornerRef} position={[-0.016, 0.468, 0.09]} visible={false}>
+        <sphereGeometry args={[0.005, 6, 6]} />
+        <meshBasicMaterial color="#c0605a" />
+      </mesh>
+      <mesh ref={rightMouthCornerRef} position={[0.016, 0.468, 0.09]} visible={false}>
+        <sphereGeometry args={[0.005, 6, 6]} />
+        <meshBasicMaterial color="#c0605a" />
+      </mesh>
+      <mesh
+        ref={pulseRingRef}
+        position={[0, 0.005, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        visible={false}
+      >
+        <ringGeometry args={[0.13, 0.19, 24]} />
+        <meshBasicMaterial
+          ref={pulseRingMatRef}
+          color="#22c55e"
+          transparent
+          opacity={0.5}
+          depthWrite={false}
+        />
+      </mesh>
+      {!activeSpeechBubble && nameplateText ? (
+        <Billboard position={[0, 1.05, 0]}>
+          <mesh position={[0, 0, -0.001]}>
+            <planeGeometry args={[0.82, subtitleText ? 0.34 : 0.24]} />
+            <meshBasicMaterial color="#080c14" transparent opacity={0.9} />
+          </mesh>
+          <mesh position={[-0.392, 0, 0]}>
+            <planeGeometry args={[0.028, subtitleText ? 0.34 : 0.24]} />
+            <meshBasicMaterial color={color} />
+          </mesh>
+          <mesh position={[0.355, subtitleText ? 0.05 : 0, 0]}>
+            <circleGeometry args={[0.052, 14]} />
+            <meshBasicMaterial ref={statusDotMatRef} color="#ef4444" />
+          </mesh>
+          <Text
+            position={[-0.02, subtitleText ? 0.05 : 0, 0.001]}
+            fontSize={nameplateFontSize}
+            color="#e8dfc0"
+            anchorX="center"
+            anchorY="middle"
+            maxWidth={0.68}
+            font={undefined}
+          >
+            {nameplateText}
+          </Text>
+          {subtitleText ? (
+            <Text
+              position={[-0.02, -0.085, 0.001]}
+              fontSize={0.082}
+              color="#8ab4ff"
+              anchorX="center"
+              anchorY="middle"
+              maxWidth={0.68}
+              font={undefined}
+            >
+              {subtitleText}
+            </Text>
+          ) : null}
+        </Billboard>
+      ) : null}
+      <group ref={awayBubbleRef} visible={false}>
+        <Billboard position={[0, 1.3, 0]}>
+          <mesh position={[0, 0, -0.001]}>
+            <planeGeometry args={[0.32, 0.18]} />
+            <meshBasicMaterial color="#0d1015" transparent opacity={0.85} />
+          </mesh>
+          <Text
+            position={[0, 0, 0.001]}
+            fontSize={0.11}
+            color="#6080b0"
+            anchorX="center"
+            anchorY="middle"
+          >
+            z z z
+          </Text>
+        </Billboard>
+      </group>
+      <group ref={speechBubbleRef} visible={false}>
+        <Billboard position={[0, 1.45, 0]}>
+          {activeSpeechBubble ? (
+            <mesh
+              position={[-speechBubbleWidth * 0.18, -speechBubbleHeight * 0.53, -0.0005]}
+              rotation={[0, 0, Math.PI / 4]}
+              renderOrder={99997}
+            >
+              <planeGeometry args={[0.22, 0.22]} />
+              <meshBasicMaterial
+                color="#1a2030"
+                transparent
+                opacity={0.82}
+                depthTest={false}
+                depthWrite={false}
+              />
+            </mesh>
+          ) : null}
+          {activeSpeechBubble ? (
+            <mesh position={[0, 0, -0.0015]} renderOrder={99998}>
+              <planeGeometry
+                args={[
+                  speechBubbleWidth + speechBubbleBorderInset,
+                  speechBubbleHeight + speechBubbleBorderInset,
+                ]}
+              />
+              <meshBasicMaterial
+                color={speechBubbleBorderColor}
+                transparent
+                opacity={0.88}
+                depthTest={false}
+                depthWrite={false}
+              />
+            </mesh>
+          ) : null}
+          <mesh position={[0, 0, -0.001]} renderOrder={99999}>
+            <planeGeometry args={[speechBubbleWidth, speechBubbleHeight]} />
+            <meshBasicMaterial
+              ref={speechBubbleMatRef}
+              color="#1a2030"
+              transparent
+              opacity={activeSpeechBubble ? 0.76 : 0.92}
+              depthTest={false}
+              depthWrite={false}
+            />
+          </mesh>
+          <Text
+            position={
+              activeSpeechBubble
+                ? [-speechBubbleWidth / 2 + speechBubblePaddingX / 2, 0, 0.001]
+                : [0, 0, 0.001]
+            }
+            fontSize={speechBubbleFontSize}
+            color={speechBubbleTextColor}
+            anchorX={activeSpeechBubble ? "left" : "center"}
+            anchorY="middle"
+            maxWidth={speechBubbleMaxWidth}
+            textAlign={activeSpeechBubble ? "left" : "center"}
+            lineHeight={1.1}
+            renderOrder={100000}
+            depthOffset={-10}
+            material-depthTest={false}
+            material-depthWrite={false}
+          >
+            {speechBubbleDisplayText}
+          </Text>
+          {activeSpeechBubble && speechBubbleWasTruncated ? (
+            <Text
+              position={[0, -speechBubbleHeight * 0.34, 0.001]}
+              fontSize={0.09}
+              color="#8ab4ff"
+              anchorX="center"
+              anchorY="middle"
+              maxWidth={speechBubbleMaxWidth}
+              textAlign="center"
+              renderOrder={100001}
+              depthOffset={-10}
+              material-depthTest={false}
+              material-depthWrite={false}
+            >
+              click for full chat
+            </Text>
+          ) : null}
+        </Billboard>
+      </group>
+    </group>
+  );
+});
+
+AgentModel.displayName = "AgentModel";
