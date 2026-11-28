@@ -1,7 +1,6 @@
 export const DESK_STICKY_MS = 10_000;
 export const SNAP_GRID = 10;
-export const STORAGE_KEY = "openclaw-office-furniture-v11";
-export const FLOOR_2_Y = 2.2;
+export const STORAGE_KEY = "openclaw-office-furniture-v9";
 export const ATM_MIGRATION_KEY = "openclaw-office-atm-migration-v1";
 export const SERVER_ROOM_MIGRATION_KEY =
   "openclaw-office-server-room-migration-v3";
@@ -18,7 +17,7 @@ export const ELEVATION_STEP = 0.08;
 export const WALK_SPEED = 0.3;
 export const WORKING_WALK_SPEED_MULTIPLIER = 3;
 export const WALK_ANIM_SPEED = 0.15;
-export const AGENT_SCALE = 2.2;
+export const AGENT_SCALE = 1.75;
 export const BUMP_FREEZE_MS = 1500;
 export const BUMP_RECOVERY_MS = 1200;
 export const AGENT_RADIUS = 20;

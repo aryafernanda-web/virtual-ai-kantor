@@ -27,6 +27,10 @@ import {
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { ProceduralEnvironment } from "@/features/retro-office/scene/ProceduralEnvironment";
+import {
+  BUILDING_FLOOR_HEIGHT,
+  ThreeStoreyOfficeBuilding,
+} from "@/features/retro-office/scene/ThreeStoreyOfficeBuilding";
 import * as THREE from "three";
 import { SettingsPanel } from "@/features/office/components/panels/SettingsPanel";
 import { AtmImmersiveScreen } from "@/features/office/screens/AtmImmersiveScreen";
@@ -206,7 +210,6 @@ import {
   FloorAndWalls as SceneFloorAndWalls,
   WallPictures as SceneWallPictures,
 } from "@/features/retro-office/scene/environment";
-import { Floor2Structure } from "@/features/retro-office/scene/Floor2Structure";
 import {
   CAMERA_PRESETS as CAMERA_PRESET_MAP,
   CameraAnimator as CameraPresetAnimator,
@@ -2618,7 +2621,6 @@ export function RetroOffice3D({
     standupMeeting?.phase === "gathering" ||
     standupMeeting?.phase === "in_progress";
   // New Idea 2: camera preset target ref (shared into Canvas).
-  const [activeFloor, setActiveFloor] = useState<1 | 2 | "all">(1);
   const cameraPresetRef = useRef<{
     pos: [number, number, number];
     target: [number, number, number];
@@ -2629,20 +2631,29 @@ export function RetroOffice3D({
       toWorld(LOCAL_OFFICE_CANVAS_WIDTH / 2, LOCAL_OFFICE_CANVAS_HEIGHT / 2),
     [],
   );
+  const [buildingLevel, setBuildingLevel] = useState<0 | 1 | 2>(0);
+  const buildingLevelHeight = buildingLevel * BUILDING_FLOOR_HEIGHT;
+  // The upper floors step backward to create the open cutaway/Sims-style view.
+  // Move the camera target in Z as well as Y so each floor is framed centrally.
+  const buildingLevelDepth = buildingLevel === 0 ? 0 : buildingLevel === 1 ? -5.45 : -6.95;
   const CAM_POS = useMemo<[number, number, number]>(() => {
     if (remoteOfficeEnabled) return DISTRICT_CAMERA_POSITION;
     return [
       LOCAL_CAMERA_TARGET[0] +
         (DISTRICT_CAMERA_POSITION[0] - DISTRICT_CAMERA_TARGET[0]),
       LOCAL_CAMERA_TARGET[1] +
-        (DISTRICT_CAMERA_POSITION[1] - DISTRICT_CAMERA_TARGET[1]),
+        (DISTRICT_CAMERA_POSITION[1] - DISTRICT_CAMERA_TARGET[1]) + buildingLevelHeight,
       LOCAL_CAMERA_TARGET[2] +
-        (DISTRICT_CAMERA_POSITION[2] - DISTRICT_CAMERA_TARGET[2]),
+        (DISTRICT_CAMERA_POSITION[2] - DISTRICT_CAMERA_TARGET[2]) + buildingLevelDepth,
     ];
-  }, [LOCAL_CAMERA_TARGET, remoteOfficeEnabled]);
-  const cameraTarget = remoteOfficeEnabled
-    ? DISTRICT_CAMERA_TARGET
-    : LOCAL_CAMERA_TARGET;
+  }, [LOCAL_CAMERA_TARGET, remoteOfficeEnabled, buildingLevelHeight, buildingLevelDepth]);
+  const cameraTarget = useMemo<[number, number, number]>(
+    () =>
+      remoteOfficeEnabled
+        ? DISTRICT_CAMERA_TARGET
+        : [LOCAL_CAMERA_TARGET[0], buildingLevelHeight, LOCAL_CAMERA_TARGET[2] + buildingLevelDepth],
+    [remoteOfficeEnabled, LOCAL_CAMERA_TARGET, buildingLevelHeight, buildingLevelDepth],
+  );
   const cameraZoom = remoteOfficeEnabled ? DISTRICT_CAMERA_ZOOM : 56;
   const overviewPreset = useMemo(
     () => ({ pos: CAM_POS, target: cameraTarget, zoom: cameraZoom }),
@@ -2773,16 +2784,9 @@ export function RetroOffice3D({
     [agents, janitorActors],
   );
 
-  const visibleFurniture = useMemo(
-    () =>
-      activeFloor === 1
-        ? furniture.filter((item) => (item.elevation ?? 0) < 1.0)
-        : furniture,
-    [activeFloor, furniture],
-  );
   const deskItems = useMemo(
-    () => visibleFurniture.filter((item) => item.type === "desk_cubicle"),
-    [visibleFurniture],
+    () => furniture.filter((item) => item.type === "desk_cubicle"),
+    [furniture],
   );
   const deskLocations = useMemo(() => getDeskLocations(furniture), [furniture]);
   const assignedDeskIndexByAgentId = useMemo(() => {
@@ -2967,12 +2971,12 @@ export function RetroOffice3D({
     [furniture],
   );
   const wallItems = useMemo(
-    () => visibleFurniture.filter((item) => item.type === "wall"),
-    [visibleFurniture],
+    () => furniture.filter((item) => item.type === "wall"),
+    [furniture],
   );
   const chairItems = useMemo(
-    () => visibleFurniture.filter((item) => item.type === "chair"),
-    [visibleFurniture],
+    () => furniture.filter((item) => item.type === "chair"),
+    [furniture],
   );
   const activeAtm = useMemo(
     () =>
@@ -5295,41 +5299,33 @@ export function RetroOffice3D({
               agentLookupRef={renderAgentLookupRef}
             />
 
-            {/* Bright warm lighting matching reference image — honey-wood office look */}
-            <ambientLight intensity={0.82} color="#fff8f0" />
+            {/* Keep office lighting static to avoid extra scene churn from ambience effects. */}
+            <ambientLight intensity={0.72} color="#d8d4c8" />
             <directionalLight
               position={[8, 14, 6]}
-              intensity={1.6}
-              color="#fff4e0"
+              intensity={1.1}
+              color="#f6f1e6"
               castShadow
-              shadow-mapSize={[2048, 2048]}
+              shadow-mapSize={[1024, 1024]}
               shadow-bias={-0.0002}
               shadow-normalBias={0.02}
             />
             <directionalLight
               position={[-5, 8, -4]}
-              intensity={0.55}
-              color="#ffe8c8"
+              intensity={0.4}
+              color="#7090ff"
             />
-            {/* Warm fill from below-right for Sims-style character depth */}
-            <pointLight position={[6, 2, 2]} intensity={0.45} color="#ffd49e" distance={22} />
-            {/* Soft warm fill light from the other side */}
-            <pointLight position={[-8, 3, -6]} intensity={0.28} color="#ffebd0" distance={20} />
-            {/* Cool sky bounce from behind (glass wall side) */}
-            <directionalLight position={[0, 6, -10]} intensity={0.25} color="#c8e0ff" />
 
             {/* Floor + walls — always visible, no async loading. */}
             <SceneFloorAndWalls showRemoteOffice={remoteOfficeEnabled} />
 
+            {/* Three-storey Sims-style cutaway headquarters with a working lift. */}
+            {!remoteOfficeEnabled ? (
+              <ThreeStoreyOfficeBuilding activeLevel={buildingLevel} />
+            ) : null}
+
             {/* Wall pictures — procedural, no async loading. */}
             <SceneWallPictures showRemoteOffice={remoteOfficeEnabled} />
-
-            {/* Floor 2 structure — hidden when viewing Floor 1 so isometric view is unobstructed. */}
-            {activeFloor !== 1 ? (
-              <Suspense fallback={null}>
-                <Floor2Structure />
-              </Suspense>
-            ) : null}
 
             {/* Environment lighting — async, wrapped in its own Suspense so floor stays visible. */}
             <Suspense fallback={null}>
@@ -5354,7 +5350,7 @@ export function RetroOffice3D({
                   items={chairItems}
                 />
               ) : null}
-              {visibleFurniture.map((item) =>
+              {furniture.map((item) =>
                 item.type === "wall" ? (
                   editMode ? (
                     <PrimitiveWallSegmentModel
@@ -5892,6 +5888,47 @@ export function RetroOffice3D({
         ) : null}
       </div>
 
+      {/* Building floor selector — camera focus + elevator call. */}
+      {!remoteOfficeEnabled && !immersiveOverlayActive ? (
+        <div className="absolute top-3 right-3 z-30 flex flex-col items-end gap-2">
+          <div className="rounded-xl border border-white/15 bg-[#101820]/88 p-2.5 shadow-2xl backdrop-blur-md">
+            <div className="mb-2 flex items-center justify-between gap-4 px-1">
+              <div>
+                <div className="font-mono text-[9px] uppercase tracking-[0.22em] text-cyan-200/55">Claw3D Headquarters</div>
+                <div className="text-xs font-semibold text-white">Building floors</div>
+              </div>
+              <div className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 font-mono text-[9px] text-emerald-200">LIFT ONLINE</div>
+            </div>
+            <div className="flex gap-1.5">
+              {([
+                { level: 0, label: "01", name: "Reception" },
+                { level: 1, label: "02", name: "Operations" },
+                { level: 2, label: "03", name: "Leadership" },
+              ] as const).map(({ level, label, name }) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => setBuildingLevel(level)}
+                  aria-pressed={buildingLevel === level}
+                  className={`min-w-[76px] rounded-lg border px-2.5 py-2 text-left transition-all ${
+                    buildingLevel === level
+                      ? "border-cyan-300/55 bg-cyan-300/15 text-white shadow-[0_0_16px_rgba(34,211,238,0.16)]"
+                      : "border-white/10 bg-white/[0.035] text-white/55 hover:border-white/25 hover:bg-white/[0.08] hover:text-white/85"
+                  }`}
+                >
+                  <span className="block font-mono text-base font-bold tracking-wider">{label}</span>
+                  <span className="block text-[9px] leading-tight">{name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 px-1 font-mono text-[9px] uppercase tracking-wider text-white/40">
+              <span aria-hidden="true" className="text-cyan-200/70">↕</span>
+              <span>Elevator moves to floor {buildingLevel + 1}</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* New Idea 2: Camera preset buttons — top left. */}
       {!readOnly && !immersiveOverlayActive ? (
         <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-2">
@@ -5919,38 +5956,14 @@ export function RetroOffice3D({
                 key={key}
                 title={title}
                 onClick={() => {
-                  cameraPresetRef.current = CAMERA_PRESET_MAP[key];
+                  cameraPresetRef.current =
+                    key === "overview" ? overviewPreset : CAMERA_PRESET_MAP[key];
                 }}
                 className="w-7 h-7 flex items-center justify-center rounded-md bg-[#1c1610]/80 text-amber-500/60 border border-amber-900/20 hover:bg-[#2a1e14] hover:text-amber-400 backdrop-blur-sm transition-colors"
               >
                 {icon}
               </button>
             ))}
-            <div className="ml-1 flex items-center gap-1 rounded-md border border-amber-900/25 bg-[#120e08]/85 p-0.5 backdrop-blur-sm">
-              {(
-                [
-                  { id: 1 as const, label: "Lantai 1", preset: "floor1" as const },
-                  { id: 2 as const, label: "Lantai 2", preset: "floor2" as const },
-                  { id: "all" as const, label: "Semua Lantai", preset: "allFloors" as const },
-                ]
-              ).map(({ id, label, preset }) => (
-                <button
-                  key={String(id)}
-                  type="button"
-                  onClick={() => {
-                    setActiveFloor(id);
-                    cameraPresetRef.current = CAMERA_PRESET_MAP[preset];
-                  }}
-                  className={`rounded px-2 py-1 text-[10px] font-semibold tracking-wide transition-colors ${
-                    activeFloor === id
-                      ? "bg-blue-600/80 text-white shadow-sm"
-                      : "text-amber-200/70 hover:bg-[#2a1e14] hover:text-amber-100"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
           </div>
           {standupMeeting ? (
             <button

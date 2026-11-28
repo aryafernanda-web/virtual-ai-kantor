@@ -45,17 +45,6 @@ export const resolvePingPongTargets = (
   ];
 };
 
-export const STAIRCASE_BOTTOM_POINT = { x: 820, y: 980 };
-export const STAIRCASE_TOP_POINT = { x: 820, y: 980 };
-
-export const FLOOR_2_ROAM_POINTS = [
-  { x: 500, y: 400 },
-  { x: 750, y: 400 },
-  { x: 1200, y: 240 },
-  { x: 1180, y: 680 },
-  { x: 300, y: 740 },
-] as const;
-
 export const ROAM_POINTS = [
   { x: 800, y: 200 },
   { x: 850, y: 500 },
@@ -103,7 +92,6 @@ export function buildNavGrid(furniture: FurnitureItem[]): NavGrid {
   const grid = new Uint8Array(GRID_COLS * GRID_ROWS);
   const defaultPad = GRID_CELL * 0.6;
   for (const item of furniture) {
-    if ((item.elevation ?? 0) > 1.0) continue;
     if (!itemBlocksNavigation(item.type)) continue;
     const itemPad = ITEM_METADATA[item.type]?.navPadding ?? defaultPad;
     const bounds = getItemBounds(item);
@@ -330,7 +318,6 @@ export const getMeetingSeatLocations = (items: FurnitureItem[]) => {
     .filter(
       (item) =>
         item.type === "chair" &&
-        (item.elevation ?? 0) < 1.0 &&
         item.x >= 0 &&
         item.x <= 290 &&
         item.y >= 0 &&
