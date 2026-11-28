@@ -180,7 +180,6 @@ export function WallSegmentModel({
             metalness={0.22}
             emissive={highlightColor}
             emissiveIntensity={0.4 + highlightIntensity}
-            roughness={0.92}
           />
         </mesh>
         <mesh position={[0, 0.03, 0]}>
