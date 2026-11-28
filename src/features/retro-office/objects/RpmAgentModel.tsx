@@ -33,7 +33,8 @@ function resolveDesiredAnimState(
 ): RpmAnimState {
   if (!agent) return status === "working" ? "working" : "idle";
   if (agent.state === "walking") return "walking";
-  if (showSpeech || agent.pose === "talking") return "talking";
+  const pose = "pose" in agent ? (agent.pose ?? null) : null;
+  if (showSpeech || pose === "talking") return "talking";
   if (agent.state === "sitting" || status === "working") return "working";
   return "idle";
 }
