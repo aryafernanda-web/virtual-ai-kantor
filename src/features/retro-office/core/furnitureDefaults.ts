@@ -454,6 +454,49 @@ const DEFAULT_LOBBY_FURNITURE: FurnitureSeed[] = [
   ...DEFAULT_ART_ROOM_ITEMS,
 ];
 
+/** One workstation: desk, chair, screen, keyboard, mouse and bin, laid out like the original desks. */
+const deskCluster = (
+  x: number,
+  y: number,
+  id: string,
+  elevation = 0,
+): FurnitureSeed[] => [
+  { type: "desk_cubicle", x, y, id, elevation },
+  { type: "chair", x: x + 20, y: y - 10, facing: 180, elevation },
+  { type: "computer", x: x + 20, y: y - 13, elevation },
+  { type: "keyboard", x: x + 30, y: y - 5, elevation },
+  { type: "mouse", x: x + 52, y: y - 5, elevation },
+  { type: "trash", x: x + 70, y: y - 10, elevation },
+];
+
+/** Second floor (Lantai 2): open-plan desks, glass meeting room, executive corner, and lounge. */
+const DEFAULT_FLOOR2_FURNITURE: FurnitureSeed[] = [
+  ...deskCluster(320, 320, "desk_16", FLOOR_2_Y),
+  ...deskCluster(520, 320, "desk_17", FLOOR_2_Y),
+  ...deskCluster(320, 500, "desk_18", FLOOR_2_Y),
+  ...deskCluster(520, 500, "desk_19", FLOOR_2_Y),
+  // Floor 2 glass meeting room (x: 1100-1500, y: 80-400)
+  { type: "table_rect", x: 1210, y: 210, w: 180, h: 80, elevation: FLOOR_2_Y },
+  { type: "chair", x: 1230, y: 195, facing: 180, elevation: FLOOR_2_Y },
+  { type: "chair", x: 1300, y: 195, facing: 180, elevation: FLOOR_2_Y },
+  { type: "chair", x: 1370, y: 195, facing: 180, elevation: FLOOR_2_Y },
+  { type: "chair", x: 1230, y: 300, facing: 0, elevation: FLOOR_2_Y },
+  { type: "chair", x: 1300, y: 300, facing: 0, elevation: FLOOR_2_Y },
+  { type: "chair", x: 1370, y: 300, facing: 0, elevation: FLOOR_2_Y },
+  // Floor 2 executive corner
+  { type: "executive_desk", x: 1120, y: 660, w: 130, h: 65, elevation: FLOOR_2_Y },
+  { type: "chair", x: 1185, y: 650, facing: 180, elevation: FLOOR_2_Y },
+  { type: "computer", x: 1185, y: 647, elevation: FLOOR_2_Y },
+  { type: "bookshelf", x: 1260, y: 740, w: 80, h: 120, elevation: FLOOR_2_Y },
+  // Floor 2 lounge
+  { type: "couch", x: 200, y: 700, w: 100, h: 40, elevation: FLOOR_2_Y },
+  { type: "table_rect", x: 220, y: 760, w: 60, h: 30, elevation: FLOOR_2_Y },
+  { type: "beanbag", x: 340, y: 720, color: "#2563eb", facing: 135, elevation: FLOOR_2_Y },
+  { type: "plant", x: 140, y: 700, elevation: FLOOR_2_Y },
+  { type: "plant", x: 1450, y: 120, elevation: FLOOR_2_Y },
+  { type: "water_cooler", x: 760, y: 320, elevation: FLOOR_2_Y },
+];
+
 const DEFAULT_FURNITURE: FurnitureSeed[] = [
   { type: "round_table", x: 50, y: 50, r: 90 },
   { type: "chair", x: 130, y: 50, facing: 0 },
@@ -627,49 +670,6 @@ const DEFAULT_FURNITURE: FurnitureSeed[] = [
   ...DEFAULT_FLOOR2_FURNITURE,
   DEFAULT_SMS_BOOTH,
   { type: "chair", x: 100, y: 200, facing: 180 },
-];
-
-/** One workstation: desk, chair, screen, keyboard, mouse and bin, laid out like the original desks. */
-const deskCluster = (
-  x: number,
-  y: number,
-  id: string,
-  elevation = 0,
-): FurnitureSeed[] => [
-  { type: "desk_cubicle", x, y, id, elevation },
-  { type: "chair", x: x + 20, y: y - 10, facing: 180, elevation },
-  { type: "computer", x: x + 20, y: y - 13, elevation },
-  { type: "keyboard", x: x + 30, y: y - 5, elevation },
-  { type: "mouse", x: x + 52, y: y - 5, elevation },
-  { type: "trash", x: x + 70, y: y - 10, elevation },
-];
-
-/** Second floor (Lantai 2): open-plan desks, glass meeting room, executive corner, and lounge. */
-const DEFAULT_FLOOR2_FURNITURE: FurnitureSeed[] = [
-  ...deskCluster(320, 320, "desk_16", FLOOR_2_Y),
-  ...deskCluster(520, 320, "desk_17", FLOOR_2_Y),
-  ...deskCluster(320, 500, "desk_18", FLOOR_2_Y),
-  ...deskCluster(520, 500, "desk_19", FLOOR_2_Y),
-  // Floor 2 glass meeting room (x: 1100-1500, y: 80-400)
-  { type: "table_rect", x: 1210, y: 210, w: 180, h: 80, elevation: FLOOR_2_Y },
-  { type: "chair", x: 1230, y: 195, facing: 180, elevation: FLOOR_2_Y },
-  { type: "chair", x: 1300, y: 195, facing: 180, elevation: FLOOR_2_Y },
-  { type: "chair", x: 1370, y: 195, facing: 180, elevation: FLOOR_2_Y },
-  { type: "chair", x: 1230, y: 300, facing: 0, elevation: FLOOR_2_Y },
-  { type: "chair", x: 1300, y: 300, facing: 0, elevation: FLOOR_2_Y },
-  { type: "chair", x: 1370, y: 300, facing: 0, elevation: FLOOR_2_Y },
-  // Floor 2 executive corner
-  { type: "executive_desk", x: 1120, y: 660, w: 130, h: 65, elevation: FLOOR_2_Y },
-  { type: "chair", x: 1185, y: 650, facing: 180, elevation: FLOOR_2_Y },
-  { type: "computer", x: 1185, y: 647, elevation: FLOOR_2_Y },
-  { type: "bookshelf", x: 1260, y: 740, w: 80, h: 120, elevation: FLOOR_2_Y },
-  // Floor 2 lounge
-  { type: "couch", x: 200, y: 700, w: 100, h: 40, elevation: FLOOR_2_Y },
-  { type: "table_rect", x: 220, y: 760, w: 60, h: 30, elevation: FLOOR_2_Y },
-  { type: "beanbag", x: 340, y: 720, color: "#2563eb", facing: 135, elevation: FLOOR_2_Y },
-  { type: "plant", x: 140, y: 700, elevation: FLOOR_2_Y },
-  { type: "plant", x: 1450, y: 120, elevation: FLOOR_2_Y },
-  { type: "water_cooler", x: 760, y: 320, elevation: FLOOR_2_Y },
 ];
 
 /** Headquarters: the standard office plus four more workstations so all 12 employees have a desk. */
