@@ -2618,7 +2618,7 @@ export function RetroOffice3D({
     standupMeeting?.phase === "gathering" ||
     standupMeeting?.phase === "in_progress";
   // New Idea 2: camera preset target ref (shared into Canvas).
-  const [activeFloor, setActiveFloor] = useState<1 | 2 | "all">("all");
+  const [activeFloor, setActiveFloor] = useState<1 | 2 | "all">(1);
   const cameraPresetRef = useRef<{
     pos: [number, number, number];
     target: [number, number, number];
@@ -5295,12 +5295,12 @@ export function RetroOffice3D({
               agentLookupRef={renderAgentLookupRef}
             />
 
-            {/* Keep office lighting static to avoid extra scene churn from ambience effects. */}
-            <ambientLight intensity={0.95} color="#fff8f0" />
+            {/* Keep office lighting balanced for warm Sims-style wood & glass depth without washing out floors. */}
+            <ambientLight intensity={0.58} color="#fff3e0" />
             <directionalLight
               position={[8, 14, 6]}
-              intensity={1.6}
-              color="#fff5e8"
+              intensity={1.18}
+              color="#fff0d8"
               castShadow
               shadow-mapSize={[2048, 2048]}
               shadow-bias={-0.0002}
@@ -5308,13 +5308,13 @@ export function RetroOffice3D({
             />
             <directionalLight
               position={[-5, 8, -4]}
-              intensity={0.55}
-              color="#8ab0ff"
+              intensity={0.38}
+              color="#94b8ff"
             />
             {/* Warm fill from below-right for Sims-style character depth */}
-            <pointLight position={[6, 2, 2]} intensity={0.4} color="#ffddaa" distance={18} />
+            <pointLight position={[6, 2, 2]} intensity={0.3} color="#ffd49e" distance={18} />
             {/* Cool rim light from behind */}
-            <directionalLight position={[0, 6, -10]} intensity={0.3} color="#c0d8ff" />
+            <directionalLight position={[0, 6, -10]} intensity={0.22} color="#b8d4ff" />
 
             {/* Floor + walls — always visible, no async loading. */}
             <SceneFloorAndWalls showRemoteOffice={remoteOfficeEnabled} />

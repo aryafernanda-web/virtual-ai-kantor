@@ -35,9 +35,9 @@ export function InstancedWallSegmentsModel({
       const width = (item.w ?? 80) * SCALE;
       const depth = (item.h ?? WALL_THICKNESS) * SCALE;
       const rotY = getItemRotationRadians(item);
-      tempPosition.set(wx + width / 2, (item.elevation ?? 0) + 0.5, wz + depth / 2);
+      tempPosition.set(wx + width / 2, (item.elevation ?? 0) + 0.39, wz + depth / 2);
       tempQuaternion.setFromEuler(new THREE.Euler(0, rotY, 0));
-      tempScale.set(width, 1, depth);
+      tempScale.set(width, 0.78, depth);
       return new THREE.Matrix4().compose(
         tempPosition.clone(),
         tempQuaternion.clone(),
@@ -58,9 +58,9 @@ export function InstancedWallSegmentsModel({
   if (items.length === 0) return null;
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, items.length]} receiveShadow>
+    <instancedMesh ref={meshRef} args={[undefined, undefined, items.length]} receiveShadow castShadow>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="#787878" roughness={0.92} />
+      <meshStandardMaterial color="#273248" roughness={0.48} metalness={0.22} />
     </instancedMesh>
   );
 }
@@ -172,10 +172,12 @@ export function WallSegmentModel({
       }}
     >
       <group position={[width / 2, 0, depth / 2]} rotation={[0, rotY, 0]}>
-        <mesh position={[0, 0.5, 0]} receiveShadow>
-          <boxGeometry args={[width, 1, depth]} />
+        <mesh position={[0, 0.39, 0]} receiveShadow castShadow>
+          <boxGeometry args={[width, 0.78, depth]} />
           <meshStandardMaterial
-            color="#787878"
+            color="#273248"
+            roughness={0.48}
+            metalness={0.22}
             emissive={highlightColor}
             emissiveIntensity={0.4 + highlightIntensity}
             roughness={0.92}
