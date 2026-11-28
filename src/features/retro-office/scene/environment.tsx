@@ -1,5 +1,6 @@
 "use client";
 
+import { Text } from "@react-three/drei";
 import { memo, type ReactNode } from "react";
 import {
   CANVAS_H,
@@ -242,7 +243,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
         receiveShadow
       >
         <planeGeometry args={[localOfficeWidth, localOfficeHeight, 22, 14]} />
-        <meshLambertMaterial color="#c8a97e" />
+        <meshStandardMaterial color="#e8dcc8" roughness={0.55} metalness={0.08} />
       </mesh>
 
       {showRemoteOffice ? (
@@ -253,7 +254,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
             receiveShadow
           >
             <planeGeometry args={[localOfficeWidth, localOfficeHeight, 22, 14]} />
-            <meshLambertMaterial color="#c8a97e" />
+            <meshStandardMaterial color="#e8dcc8" roughness={0.55} metalness={0.08} />
           </mesh>
 
           <mesh
@@ -285,7 +286,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
           </mesh>
 
           {Array.from({ length: 8 }).map((_, index) => {
-            const [wx, , wz] = toWorld(330 + index * 170, 820 + (index % 2 === 0 ? -44 : 44));
+            const [wx, , wz] = toWorld(330 + index * 170, 1180 + (index % 2 === 0 ? -44 : 44));
             return (
               <mesh key={`garden-bed-${index}`} position={[wx, 0.03, wz]} castShadow receiveShadow>
                 <boxGeometry args={[0.58, 0.06, 0.18]} />
@@ -295,7 +296,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
           })}
 
           {Array.from({ length: 8 }).map((_, index) => {
-            const [wx, , wz] = toWorld(330 + index * 170, 820 + (index % 2 === 0 ? -44 : 44));
+            const [wx, , wz] = toWorld(330 + index * 170, 1180 + (index % 2 === 0 ? -44 : 44));
             return (
               <mesh key={`garden-bed-top-${index}`} position={[wx, 0.09, wz]}>
                 <boxGeometry args={[0.48, 0.05, 0.12]} />
@@ -305,7 +306,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
           })}
 
           {Array.from({ length: 6 }).map((_, index) => {
-            const [wx, , wz] = toWorld(420 + index * 190, 900);
+            const [wx, , wz] = toWorld(420 + index * 190, 1260);
             return (
               <group key={`garden-light-${index}`} position={[wx, 0, wz]}>
                 <mesh position={[0, 0.2, 0]} castShadow>
@@ -321,7 +322,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
           })}
 
           {Array.from({ length: 8 }).map((_, index) => {
-            const [wx, , wz] = toWorld(220 + index * 190, 1005);
+            const [wx, , wz] = toWorld(220 + index * 190, 1325);
             return (
               <mesh
                 key={`city-light-${index}`}
@@ -336,7 +337,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
           })}
 
           {Array.from({ length: 4 }).map((_, index) => {
-            const [wx, , wz] = toWorld(250 + index * 430, 955);
+            const [wx, , wz] = toWorld(250 + index * 430, 1295);
             return (
               <mesh key={`city-planter-${index}`} position={[wx, 0.08, wz]} castShadow>
                 <boxGeometry args={[0.46, 0.14, 0.26]} />
@@ -346,7 +347,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
           })}
 
           {Array.from({ length: 4 }).map((_, index) => {
-            const [wx, , wz] = toWorld(250 + index * 430, 955);
+            const [wx, , wz] = toWorld(250 + index * 430, 1295);
             return (
               <mesh key={`city-planter-top-${index}`} position={[wx, 0.18, wz]}>
                 <boxGeometry args={[0.38, 0.08, 0.18]} />
@@ -507,173 +508,356 @@ export const FloorAndWalls = memo(function FloorAndWalls({
         </>
       ) : null}
 
-      {Array.from({ length: 18 }).map((_, index) => {
+      {Array.from({ length: 28 }).map((_, index) => {
         const z =
-          localOfficeCenterZ - localOfficeHeight / 2 + (index + 1) * (localOfficeHeight / 18);
+          localOfficeCenterZ - localOfficeHeight / 2 + (index + 1) * (localOfficeHeight / 28);
         return (
           <group key={`floor-line-group-${index}`}>
+            {/* Horizontal tile lines */}
             <mesh
               position={[localOfficeCenterX, 0.001, z]}
               rotation={[-Math.PI / 2, 0, 0]}
             >
-              <planeGeometry args={[localOfficeWidth, 0.008]} />
-              <meshBasicMaterial color="#a07850" transparent opacity={0.25} />
+              <planeGeometry args={[localOfficeWidth, 0.006]} />
+              <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
             </mesh>
             {showRemoteOffice ? (
               <mesh
                 position={[localOfficeCenterX, 0.001, z + remoteOfficeOffsetZ]}
                 rotation={[-Math.PI / 2, 0, 0]}
               >
-                <planeGeometry args={[localOfficeWidth, 0.008]} />
-                <meshBasicMaterial color="#a07850" transparent opacity={0.25} />
+                <planeGeometry args={[localOfficeWidth, 0.006]} />
+                <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
+              </mesh>
+            ) : null}
+          </group>
+        );
+      })}
+      {/* Vertical tile lines */}
+      {Array.from({ length: 20 }).map((_, index) => {
+        const x =
+          localOfficeCenterX - localOfficeWidth / 2 + (index + 1) * (localOfficeWidth / 20);
+        return (
+          <group key={`floor-vline-group-${index}`}>
+            <mesh
+              position={[x, 0.001, localOfficeCenterZ]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <planeGeometry args={[0.006, localOfficeHeight]} />
+              <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
+            </mesh>
+            {showRemoteOffice ? (
+              <mesh
+                position={[x, 0.001, localOfficeCenterZ + remoteOfficeOffsetZ]}
+                rotation={[-Math.PI / 2, 0, 0]}
+              >
+                <planeGeometry args={[0.006, localOfficeHeight]} />
+                <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
               </mesh>
             ) : null}
           </group>
         );
       })}
 
+      {/* ── GLASS CONFERENCE ROOM (south-center, wrapping big conference table x:410-810, y:820-1030) ── */}
       {(() => {
-        const wallColor = "#8d6e63";
-        const wallEmissive = "#4e342e";
-
+        const [confWestX, , confNorthZ] = toWorld(410, 820);
+        const [confEastX, , confSouthZ] = toWorld(810, 1030);
+        const confCenterX = (confWestX + confEastX) / 2;
+        const confCenterZ = (confNorthZ + confSouthZ) / 2;
+        const confW = Math.abs(confEastX - confWestX);
+        const confH = Math.abs(confSouthZ - confNorthZ);
+        const glassMat = { color: "#a8ccf8", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22 };
+        const frameColor = "#1a2a4a";
+        const wallH = 1.1;
+        const doorGap = 0.55;
         return (
           <>
-            <mesh position={[localOfficeCenterX, 0.5, localNorthWallZ]} receiveShadow>
-              <boxGeometry args={[localOfficeWidth, 1, 0.12]} />
-              <meshStandardMaterial
-                color={wallColor}
-                emissive={wallEmissive}
-                emissiveIntensity={0.4}
-                roughness={0.9}
-              />
+            {/* North glass wall with open doorway */}
+            <mesh position={[confCenterX - confW / 4 - doorGap / 4, wallH / 2, confNorthZ]} castShadow>
+              <boxGeometry args={[confW / 2 - doorGap / 2, wallH, 0.025]} />
+              <meshStandardMaterial {...glassMat} />
             </mesh>
-            {showRemoteOffice ? (
-              <mesh
-                position={[localOfficeCenterX, 0.5, localNorthWallZ + remoteOfficeOffsetZ]}
-                receiveShadow
-              >
-                <boxGeometry args={[localOfficeWidth, 1, 0.12]} />
-                <meshStandardMaterial
-                  color={wallColor}
-                  emissive={wallEmissive}
-                  emissiveIntensity={0.4}
-                  roughness={0.9}
-                />
-              </mesh>
-            ) : null}
-            <mesh position={[localOfficeCenterX, 0.5, localSouthWallZ]} receiveShadow>
-              <boxGeometry args={[localOfficeWidth, 1, 0.12]} />
-              <meshStandardMaterial
-                color={wallColor}
-                emissive={wallEmissive}
-                emissiveIntensity={0.4}
-                roughness={0.9}
-              />
+            <mesh position={[confCenterX + confW / 4 + doorGap / 4, wallH / 2, confNorthZ]} castShadow>
+              <boxGeometry args={[confW / 2 - doorGap / 2, wallH, 0.025]} />
+              <meshStandardMaterial {...glassMat} />
             </mesh>
-            {showRemoteOffice ? (
-              <mesh
-                position={[localOfficeCenterX, 0.5, localSouthWallZ + remoteOfficeOffsetZ]}
-                receiveShadow
-              >
-                <boxGeometry args={[localOfficeWidth, 1, 0.12]} />
-                <meshStandardMaterial
-                  color={wallColor}
-                  emissive={wallEmissive}
-                  emissiveIntensity={0.4}
-                  roughness={0.9}
-                />
-              </mesh>
-            ) : null}
-            <mesh position={[localWestWallX, 0.5, localOfficeCenterZ]} receiveShadow>
-              <boxGeometry args={[0.12, 1, localOfficeHeight]} />
-              <meshStandardMaterial
-                color={wallColor}
-                emissive={wallEmissive}
-                emissiveIntensity={0.4}
-                roughness={0.9}
-              />
+            {/* South glass wall */}
+            <mesh position={[confCenterX, wallH / 2, confSouthZ]}>
+              <boxGeometry args={[confW, wallH, 0.025]} />
+              <meshStandardMaterial {...glassMat} />
             </mesh>
-            {showRemoteOffice ? (
-              <mesh
-                position={[localWestWallX, 0.5, localOfficeCenterZ + remoteOfficeOffsetZ]}
-                receiveShadow
-              >
-                <boxGeometry args={[0.12, 1, localOfficeHeight]} />
-                <meshStandardMaterial
-                  color={wallColor}
-                  emissive={wallEmissive}
-                  emissiveIntensity={0.4}
-                  roughness={0.9}
-                />
-              </mesh>
-            ) : null}
-            <mesh position={[localEastWallX, 0.5, localOfficeCenterZ]} receiveShadow>
-              <boxGeometry args={[0.12, 1, localOfficeHeight]} />
-              <meshStandardMaterial
-                color={wallColor}
-                emissive={wallEmissive}
-                emissiveIntensity={0.4}
-                roughness={0.9}
-              />
+            {/* West glass wall */}
+            <mesh position={[confWestX, wallH / 2, confCenterZ]}>
+              <boxGeometry args={[0.025, wallH, confH]} />
+              <meshStandardMaterial {...glassMat} />
             </mesh>
-            {showRemoteOffice ? (
-              <mesh
-                position={[localEastWallX, 0.5, localOfficeCenterZ + remoteOfficeOffsetZ]}
-                receiveShadow
-              >
-                <boxGeometry args={[0.12, 1, localOfficeHeight]} />
-                <meshStandardMaterial
-                  color={wallColor}
-                  emissive={wallEmissive}
-                  emissiveIntensity={0.4}
-                  roughness={0.9}
-                />
-              </mesh>
-            ) : null}
+            {/* East glass wall */}
+            <mesh position={[confEastX, wallH / 2, confCenterZ]}>
+              <boxGeometry args={[0.025, wallH, confH]} />
+              <meshStandardMaterial {...glassMat} />
+            </mesh>
+            {/* Glass frame top bar */}
+            <mesh position={[confCenterX, wallH, confNorthZ]}>
+              <boxGeometry args={[confW, 0.045, 0.045]} />
+              <meshStandardMaterial color={frameColor} roughness={0.4} metalness={0.6} />
+            </mesh>
+            <mesh position={[confCenterX, wallH, confSouthZ]}>
+              <boxGeometry args={[confW, 0.045, 0.045]} />
+              <meshStandardMaterial color={frameColor} roughness={0.4} metalness={0.6} />
+            </mesh>
+            <mesh position={[confWestX, wallH, confCenterZ]}>
+              <boxGeometry args={[0.045, 0.045, confH]} />
+              <meshStandardMaterial color={frameColor} roughness={0.4} metalness={0.6} />
+            </mesh>
+            <mesh position={[confEastX, wallH, confCenterZ]}>
+              <boxGeometry args={[0.045, 0.045, confH]} />
+              <meshStandardMaterial color={frameColor} roughness={0.4} metalness={0.6} />
+            </mesh>
+            {/* Conference room luxury carpet */}
+            <mesh position={[confCenterX, 0.002, confCenterZ]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[confW - 0.14, confH - 0.14]} />
+              <meshStandardMaterial color="#2c3548" roughness={0.85} metalness={0.05} />
+            </mesh>
           </>
         );
       })()}
 
-      <mesh position={[localOfficeCenterX, 0.03, localNorthWallZ + 0.04]}>
-        <boxGeometry args={[localOfficeWidth, 0.06, 0.04]} />
-        <meshLambertMaterial color="#0c0c10" />
-      </mesh>
-      {showRemoteOffice ? (
-        <mesh position={[localOfficeCenterX, 0.03, localNorthWallZ + 0.04 + remoteOfficeOffsetZ]}>
-          <boxGeometry args={[localOfficeWidth, 0.06, 0.04]} />
-          <meshLambertMaterial color="#0c0c10" />
-        </mesh>
-      ) : null}
-      <mesh position={[localOfficeCenterX, 0.03, localSouthWallZ - 0.04]}>
-        <boxGeometry args={[localOfficeWidth, 0.06, 0.04]} />
-        <meshLambertMaterial color="#0c0c10" />
-      </mesh>
-      {showRemoteOffice ? (
-        <mesh position={[localOfficeCenterX, 0.03, localSouthWallZ - 0.04 + remoteOfficeOffsetZ]}>
-          <boxGeometry args={[localOfficeWidth, 0.06, 0.04]} />
-          <meshLambertMaterial color="#0c0c10" />
-        </mesh>
-      ) : null}
-      <mesh position={[localWestWallX + 0.04, 0.03, localOfficeCenterZ]}>
-        <boxGeometry args={[0.04, 0.06, localOfficeHeight]} />
-        <meshLambertMaterial color="#0c0c10" />
-      </mesh>
-      {showRemoteOffice ? (
-        <mesh position={[localWestWallX + 0.04, 0.03, localOfficeCenterZ + remoteOfficeOffsetZ]}>
-          <boxGeometry args={[0.04, 0.06, localOfficeHeight]} />
-          <meshLambertMaterial color="#0c0c10" />
-        </mesh>
-      ) : null}
-      <mesh position={[localEastWallX - 0.04, 0.03, localOfficeCenterZ]}>
-        <boxGeometry args={[0.04, 0.06, localOfficeHeight]} />
-        <meshLambertMaterial color="#0c0c10" />
-      </mesh>
-      {showRemoteOffice ? (
-        <mesh position={[localEastWallX - 0.04, 0.03, localOfficeCenterZ + remoteOfficeOffsetZ]}>
-          <boxGeometry args={[0.04, 0.06, localOfficeHeight]} />
-          <meshLambertMaterial color="#0c0c10" />
-        </mesh>
-      ) : null}
+      {/* ── GLASS AI SERVER ROOM (west-center, wrapping server racks x:0-235, y:555-725) ── */}
+      {(() => {
+        const [srvWestX, , srvNorthZ] = toWorld(8, 555);
+        const [srvEastX, , srvSouthZ] = toWorld(235, 725);
+        const srvCenterX = (srvWestX + srvEastX) / 2;
+        const srvCenterZ = (srvNorthZ + srvSouthZ) / 2;
+        const srvW = Math.abs(srvEastX - srvWestX);
+        const srvH = Math.abs(srvSouthZ - srvNorthZ);
+        const glassMat = { color: "#80a0ff", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.24 };
+        const frameColor = "#0d1428";
+        const wallH = 1.1;
+        return (
+          <>
+            <mesh position={[srvCenterX, wallH / 2, srvNorthZ]}>
+              <boxGeometry args={[srvW, wallH, 0.025]} />
+              <meshStandardMaterial {...glassMat} />
+            </mesh>
+            <mesh position={[srvCenterX, wallH / 2, srvSouthZ]}>
+              <boxGeometry args={[srvW, wallH, 0.025]} />
+              <meshStandardMaterial {...glassMat} />
+            </mesh>
+            {/* Frame bars */}
+            <mesh position={[srvCenterX, wallH, srvNorthZ]}>
+              <boxGeometry args={[srvW, 0.045, 0.045]} />
+              <meshStandardMaterial color={frameColor} roughness={0.4} metalness={0.7} />
+            </mesh>
+            <mesh position={[srvCenterX, wallH, srvSouthZ]}>
+              <boxGeometry args={[srvW, 0.045, 0.045]} />
+              <meshStandardMaterial color={frameColor} roughness={0.4} metalness={0.7} />
+            </mesh>
+            <mesh position={[srvEastX, wallH, srvCenterZ]}>
+              <boxGeometry args={[0.045, 0.045, srvH]} />
+              <meshStandardMaterial color={frameColor} roughness={0.4} metalness={0.7} />
+            </mesh>
+            {/* Server room dark tech floor */}
+            <mesh position={[srvCenterX, 0.002, srvCenterZ]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[srvW - 0.08, srvH - 0.08]} />
+              <meshStandardMaterial color="#0d111f" roughness={0.6} metalness={0.2} />
+            </mesh>
+            {/* Blue/indigo ambient glow strip on floor */}
+            <mesh position={[srvCenterX, 0.004, srvCenterZ]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[srvW * 0.85, srvH * 0.7]} />
+              <meshBasicMaterial color="#2563eb" transparent opacity={0.18} />
+            </mesh>
+          </>
+        );
+      })()}
+
+      {/* ── OPEN-TOP ARCHITECTURAL BEAMS, WALL SCONCES & DEPARTMENT FLOOR RUGS ── */}
+      {(() => {
+        const wallH = 1.42;
+        const [recX, , recZ] = toWorld(210, 160);
+        const [ceoX, , ceoZ] = toWorld(950, 910);
+        const [loungeX, , loungeZ] = toWorld(140, 930);
+        const [openPodX, , openPodZ] = toWorld(430, 390);
+        const sconcePositions: [number, number, number, number][] = [
+          [260, 12, 0.85, 0],
+          [540, 12, 0.85, 0],
+          [820, 12, 0.85, 0],
+          [1100, 12, 0.85, 0],
+          [1400, 12, 0.85, 0],
+          [12, 260, 0.85, Math.PI / 2],
+          [12, 560, 0.85, Math.PI / 2],
+          [12, 860, 0.85, Math.PI / 2],
+        ];
+        return (
+          <>
+            {/* Reception marble inlay & warm wood-slat accent wall */}
+            <mesh position={[recX, 0.002, recZ]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[4.4, 3.2]} />
+              <meshStandardMaterial color="#f1ede4" roughness={0.28} metalness={0.12} />
+            </mesh>
+            <mesh position={[recX, wallH * 0.48, localNorthWallZ + 0.085]}>
+              <boxGeometry args={[3.4, wallH * 0.85, 0.03]} />
+              <meshStandardMaterial color="#6b4423" roughness={0.72} metalness={0.05} />
+            </mesh>
+            {/* Glowing Claw3D reception sign */}
+            <Text
+              position={[recX, wallH * 0.56, localNorthWallZ + 0.11]}
+              fontSize={0.26}
+              color="#ffffff"
+              anchorX="center"
+              anchorY="middle"
+              font={undefined}
+            >
+              CLAW3D
+            </Text>
+            <Text
+              position={[recX, wallH * 0.36, localNorthWallZ + 0.11]}
+              fontSize={0.095}
+              color="#60a5fa"
+              anchorX="center"
+              anchorY="middle"
+              font={undefined}
+            >
+              AI MARKETING & SALES
+            </Text>
+            {/* Open-plan department area rug (Marketing / Sales / Strategy pods) */}
+            <mesh position={[openPodX, 0.0015, openPodZ]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[12.5, 6.2]} />
+              <meshStandardMaterial color="#d8d2c7" roughness={0.85} metalness={0.02} />
+            </mesh>
+            {/* Executive CEO luxury dark-blue & walnut floor rug */}
+            <mesh position={[ceoX, 0.002, ceoZ]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[4.2, 3.4]} />
+              <meshStandardMaterial color="#1b263b" roughness={0.88} metalness={0.05} />
+            </mesh>
+            {/* Employee Lounge soft warm rug */}
+            <mesh position={[loungeX, 0.002, loungeZ]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[4.0, 3.4]} />
+              <meshStandardMaterial color="#414859" roughness={0.92} metalness={0.02} />
+            </mesh>
+            {/* Architectural top rim beams (no solid roof so isometric view stays 100% open) */}
+            <mesh position={[localOfficeCenterX, wallH + 0.03, localNorthWallZ]}>
+              <boxGeometry args={[localOfficeWidth + 0.16, 0.06, 0.18]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.6} />
+            </mesh>
+            <mesh position={[localOfficeCenterX, wallH + 0.03, localSouthWallZ]}>
+              <boxGeometry args={[localOfficeWidth + 0.16, 0.06, 0.18]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.6} />
+            </mesh>
+            <mesh position={[localWestWallX, wallH + 0.03, localOfficeCenterZ]}>
+              <boxGeometry args={[0.18, 0.06, localOfficeHeight + 0.16]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.6} />
+            </mesh>
+            <mesh position={[localEastWallX, wallH + 0.03, localOfficeCenterZ]}>
+              <boxGeometry args={[0.18, 0.06, localOfficeHeight + 0.16]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.6} />
+            </mesh>
+            {/* Warm architectural wall sconces */}
+            {sconcePositions.map(([cx, cy, sy, rotY], i) => {
+              const [wx, , wz] = toWorld(cx, cy);
+              return (
+                <group key={`wall-sconce-${i}`} position={[wx, sy, wz]} rotation={[0, rotY, 0]}>
+                  <mesh>
+                    <boxGeometry args={[0.18, 0.06, 0.04]} />
+                    <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
+                  </mesh>
+                  <mesh position={[0, -0.02, 0.01]}>
+                    <boxGeometry args={[0.14, 0.02, 0.03]} />
+                    <meshBasicMaterial color="#ffe4b5" />
+                  </mesh>
+                </group>
+              );
+            })}
+          </>
+        );
+      })()}
+
+      {(() => {
+        const wallH = 1.42;
+        const wallColor = "#1a1f2e";
+        const wallEmissive = "#0d1019";
+        const wallRoughness = 0.85;
+
+        return (
+          <>
+            {/* ── NORTH WALL with blue accent strip ── */}
+            <mesh position={[localOfficeCenterX, wallH / 2, localNorthWallZ]} receiveShadow castShadow>
+              <boxGeometry args={[localOfficeWidth, wallH, 0.14]} />
+              <meshStandardMaterial
+                color={wallColor}
+                emissive={wallEmissive}
+                emissiveIntensity={0.3}
+                roughness={wallRoughness}
+              />
+            </mesh>
+            {/* Blue neon accent strip on north wall */}
+            <mesh position={[localOfficeCenterX, wallH * 0.3, localNorthWallZ + 0.075]}>
+              <boxGeometry args={[localOfficeWidth * 0.85, 0.055, 0.015]} />
+              <meshStandardMaterial color="#1e4fff" emissive="#1e4fff" emissiveIntensity={1.4} roughness={0.1} metalness={0.0} />
+            </mesh>
+            {showRemoteOffice ? (
+              <mesh position={[localOfficeCenterX, wallH / 2, localNorthWallZ + remoteOfficeOffsetZ]} receiveShadow>
+                <boxGeometry args={[localOfficeWidth, wallH, 0.14]} />
+                <meshStandardMaterial color={wallColor} emissive={wallEmissive} emissiveIntensity={0.3} roughness={wallRoughness} />
+              </mesh>
+            ) : null}
+
+            {/* ── SOUTH WALL ── */}
+            <mesh position={[localOfficeCenterX, wallH / 2, localSouthWallZ]} receiveShadow castShadow>
+              <boxGeometry args={[localOfficeWidth, wallH, 0.14]} />
+              <meshStandardMaterial color={wallColor} emissive={wallEmissive} emissiveIntensity={0.3} roughness={wallRoughness} />
+            </mesh>
+            {showRemoteOffice ? (
+              <mesh position={[localOfficeCenterX, wallH / 2, localSouthWallZ + remoteOfficeOffsetZ]} receiveShadow>
+                <boxGeometry args={[localOfficeWidth, wallH, 0.14]} />
+                <meshStandardMaterial color={wallColor} emissive={wallEmissive} emissiveIntensity={0.3} roughness={wallRoughness} />
+              </mesh>
+            ) : null}
+
+            {/* ── WEST WALL with large glass-window look ── */}
+            <mesh position={[localWestWallX, wallH / 2, localOfficeCenterZ]} receiveShadow castShadow>
+              <boxGeometry args={[0.14, wallH, localOfficeHeight]} />
+              <meshStandardMaterial color={wallColor} emissive={wallEmissive} emissiveIntensity={0.3} roughness={wallRoughness} />
+            </mesh>
+            {/* Blue edge on west wall */}
+            <mesh position={[localWestWallX + 0.075, wallH * 0.35, localOfficeCenterZ]}>
+              <boxGeometry args={[0.016, 0.06, localOfficeHeight * 0.9]} />
+              <meshStandardMaterial color="#1e4fff" emissive="#1e4fff" emissiveIntensity={1.2} roughness={0.1} />
+            </mesh>
+            {showRemoteOffice ? (
+              <mesh position={[localWestWallX, wallH / 2, localOfficeCenterZ + remoteOfficeOffsetZ]} receiveShadow>
+                <boxGeometry args={[0.14, wallH, localOfficeHeight]} />
+                <meshStandardMaterial color={wallColor} emissive={wallEmissive} emissiveIntensity={0.3} roughness={wallRoughness} />
+              </mesh>
+            ) : null}
+
+            {/* ── EAST WALL ── */}
+            <mesh position={[localEastWallX, wallH / 2, localOfficeCenterZ]} receiveShadow castShadow>
+              <boxGeometry args={[0.14, wallH, localOfficeHeight]} />
+              <meshStandardMaterial color={wallColor} emissive={wallEmissive} emissiveIntensity={0.3} roughness={wallRoughness} />
+            </mesh>
+            {showRemoteOffice ? (
+              <mesh position={[localEastWallX, wallH / 2, localOfficeCenterZ + remoteOfficeOffsetZ]} receiveShadow>
+                <boxGeometry args={[0.14, wallH, localOfficeHeight]} />
+                <meshStandardMaterial color={wallColor} emissive={wallEmissive} emissiveIntensity={0.3} roughness={wallRoughness} />
+              </mesh>
+            ) : null}
+
+            {/* ── BASEBOARD – dark strip at floor level ── */}
+            {[
+              { pos: [localOfficeCenterX, 0.065, localNorthWallZ + 0.075] as [number,number,number], size: [localOfficeWidth, 0.13, 0.02] as [number,number,number] },
+              { pos: [localOfficeCenterX, 0.065, localSouthWallZ - 0.075] as [number,number,number], size: [localOfficeWidth, 0.13, 0.02] as [number,number,number] },
+              { pos: [localWestWallX + 0.075, 0.065, localOfficeCenterZ] as [number,number,number], size: [0.02, 0.13, localOfficeHeight] as [number,number,number] },
+              { pos: [localEastWallX - 0.075, 0.065, localOfficeCenterZ] as [number,number,number], size: [0.02, 0.13, localOfficeHeight] as [number,number,number] },
+            ].map(({ pos, size }, i) => (
+              <mesh key={`baseboard-${i}`} position={pos}>
+                <boxGeometry args={size} />
+                <meshStandardMaterial color="#0a0d18" roughness={0.6} metalness={0.3} />
+              </mesh>
+            ))}
+          </>
+        );
+      })()}
     </group>
   );
 });

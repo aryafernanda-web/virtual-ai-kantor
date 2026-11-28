@@ -43,4 +43,6 @@ export type AgentModelProps = {
   showSpeech?: boolean;
   speechText?: string | null;
   suppressSpeechBubble?: boolean;
+  avatarGlbUrl?: string;
+  avatarScale?: number;
 };

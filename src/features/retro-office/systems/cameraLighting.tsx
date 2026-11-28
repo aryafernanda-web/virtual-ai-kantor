@@ -34,6 +34,24 @@ export const CAMERA_PRESETS = {
     target: [5, 0, -3],
     zoom: 62,
   },
+  /** Floor 1 — isometric view of ground floor */
+  floor1: {
+    pos: [14, 12, 6],
+    target: [0, 0, -2],
+    zoom: 58,
+  },
+  /** Floor 2 — isometric view of second floor */
+  floor2: {
+    pos: [14, 16, 6],
+    target: [0, 2.2, -2],
+    zoom: 58,
+  },
+  /** All floors — zoomed out to see both floors */
+  allFloors: {
+    pos: [18, 20, 10],
+    target: [0, 1.1, 0],
+    zoom: 44,
+  },
 } satisfies Record<string, CameraPreset>;
 
 type OrbitControllerLike = {

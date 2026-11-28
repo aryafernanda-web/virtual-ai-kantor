@@ -1,8 +1,13 @@
 import { armPose, typingArm } from "./poses";
+import { RpmAgentModel } from "./RpmAgentModel";
 import { Billboard, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef } from "react";
 import * as THREE from "three";
+import {
+  AGENT_AVATAR_CONFIGS,
+  resolveAgentRole,
+} from "@/features/retro-office/config/agentsAvatarConfig";
 import { createDefaultAgentAvatarProfile } from "@/lib/avatars/profile";
 import {
   AGENT_SCALE,
@@ -64,6 +69,8 @@ export const AgentModel = memo(function AgentModel({
   showSpeech = false,
   speechText = null,
   suppressSpeechBubble = false,
+  avatarGlbUrl,
+  avatarScale,
 }: AgentModelProps) {
   const groupRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
@@ -91,12 +98,18 @@ export const AgentModel = memo(function AgentModel({
   const speechBubbleRef = useRef<THREE.Group>(null);
   const speechBubbleMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const awayBubbleRef = useRef<THREE.Group>(null);
-  const bodyMatRef = useRef<THREE.MeshLambertMaterial>(null);
+  const bodyMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const pos = useRef(new THREE.Vector3(0, 0, 0));
   const resolvedAppearance = useMemo(
     () => appearance ?? createDefaultAgentAvatarProfile(agentId),
     [agentId, appearance],
   );
+  const avatarConfig = useMemo(() => {
+    const role = resolveAgentRole(subtitle ?? name);
+    return AGENT_AVATAR_CONFIGS[role] ?? AGENT_AVATAR_CONFIGS.default;
+  }, [name, subtitle]);
+  const resolvedGlbUrl = (avatarGlbUrl ?? avatarConfig.glbUrl).trim();
+  const resolvedAvatarScale = avatarScale ?? avatarConfig.scale ?? 1.0;
 
   useFrame((frameState) => {
     const agent =
@@ -105,7 +118,7 @@ export const AgentModel = memo(function AgentModel({
     if (!agent || !groupRef.current) return;
 
     const [wx, , wz] = toWorld(agent.x, agent.y);
-    pos.current.set(wx, 0, wz);
+    pos.current.set(wx, agent.elevation ?? 0, wz);
     groupRef.current.position.lerp(pos.current, 0.15);
 
     const targetY = agent.facing;
@@ -383,7 +396,7 @@ export const AgentModel = memo(function AgentModel({
       groupRef.current.traverse((child) => {
         if (
           child instanceof THREE.Mesh &&
-          child.material instanceof THREE.MeshLambertMaterial
+          child.material instanceof THREE.MeshStandardMaterial
         ) {
           child.material.transparent = isAway;
           child.material.opacity = isAway ? 0.45 : 1;
@@ -419,33 +432,33 @@ export const AgentModel = memo(function AgentModel({
       if (!eyeRef.current) continue;
       eyeRef.current.scale.x = eyeScaleX;
       eyeRef.current.scale.y = eyeScaleY;
-      eyeRef.current.position.y = 0.492 + eyeOffsetY;
+      eyeRef.current.position.y = 0.508 + eyeOffsetY;
     }
     for (const highlightRef of [leftEyeHighlightRef, rightEyeHighlightRef]) {
       if (!highlightRef.current) continue;
       highlightRef.current.visible = eyeOpen > 0.45 && !isAway;
-      highlightRef.current.position.y = 0.496 + eyeOffsetY;
+      highlightRef.current.position.y = 0.512 + eyeOffsetY;
     }
 
     if (mouthRef.current) {
       mouthRef.current.rotation.z = 0;
-      mouthRef.current.position.set(0, 0.468, 0.09);
+      mouthRef.current.position.set(0, 0.482, 0.102);
       if (isAway) {
         mouthRef.current.scale.set(0.5, 0.12, 1);
-        mouthRef.current.position.y = 0.465;
+        mouthRef.current.position.y = 0.479;
       } else if (isError) {
         mouthRef.current.scale.set(1.28, 0.16, 1);
-        mouthRef.current.position.y = 0.462;
+        mouthRef.current.position.y = 0.476;
       } else if (working) {
         mouthRef.current.scale.set(0.92, 0.14, 1);
-        mouthRef.current.position.y = 0.469;
+        mouthRef.current.position.y = 0.483;
       } else if (agent.state === "walking") {
         const talkPulse =
           0.38 + (Math.sin(agent.frame * 0.14 + blinkSeed) + 1) * 0.22;
         mouthRef.current.scale.set(0.95, talkPulse, 1);
       } else {
         mouthRef.current.scale.set(1.35, 0.34, 1);
-        mouthRef.current.position.y = 0.46;
+        mouthRef.current.position.y = 0.475;
       }
     }
 
@@ -456,42 +469,42 @@ export const AgentModel = memo(function AgentModel({
       leftMouthCornerRef.current.visible = showSmileCorners || showFrownCorners;
       rightMouthCornerRef.current.visible =
         showSmileCorners || showFrownCorners;
-      leftMouthCornerRef.current.position.set(-0.016, 0.468, 0.09);
-      rightMouthCornerRef.current.position.set(0.016, 0.468, 0.09);
+      leftMouthCornerRef.current.position.set(-0.018, 0.482, 0.102);
+      rightMouthCornerRef.current.position.set(0.018, 0.482, 0.102);
       if (showFrownCorners) {
         leftMouthCornerRef.current.rotation.z = -0.6;
         rightMouthCornerRef.current.rotation.z = 0.6;
-        leftMouthCornerRef.current.position.y = 0.459;
-        rightMouthCornerRef.current.position.y = 0.459;
+        leftMouthCornerRef.current.position.y = 0.474;
+        rightMouthCornerRef.current.position.y = 0.474;
       } else if (showSmileCorners) {
         leftMouthCornerRef.current.rotation.z = 0.62;
         rightMouthCornerRef.current.rotation.z = -0.62;
-        leftMouthCornerRef.current.position.y = 0.47;
-        rightMouthCornerRef.current.position.y = 0.47;
+        leftMouthCornerRef.current.position.y = 0.484;
+        rightMouthCornerRef.current.position.y = 0.484;
       }
     }
 
     if (leftBrowRef.current && rightBrowRef.current) {
-      leftBrowRef.current.position.y = 0.515;
-      rightBrowRef.current.position.y = 0.515;
+      leftBrowRef.current.position.y = 0.53;
+      rightBrowRef.current.position.y = 0.53;
       if (isAway) {
         leftBrowRef.current.rotation.z = -0.24;
         rightBrowRef.current.rotation.z = 0.24;
-        leftBrowRef.current.position.y = 0.508;
-        rightBrowRef.current.position.y = 0.508;
+        leftBrowRef.current.position.y = 0.523;
+        rightBrowRef.current.position.y = 0.523;
       } else if (isError) {
         leftBrowRef.current.rotation.z = 0.42;
         rightBrowRef.current.rotation.z = -0.42;
-        leftBrowRef.current.position.y = 0.512;
-        rightBrowRef.current.position.y = 0.512;
+        leftBrowRef.current.position.y = 0.527;
+        rightBrowRef.current.position.y = 0.527;
       } else if (working) {
         leftBrowRef.current.rotation.z = 0.3;
         rightBrowRef.current.rotation.z = -0.3;
       } else {
         leftBrowRef.current.rotation.z = -0.18;
         rightBrowRef.current.rotation.z = 0.18;
-        leftBrowRef.current.position.y = 0.52;
-        rightBrowRef.current.position.y = 0.52;
+        leftBrowRef.current.position.y = 0.535;
+        rightBrowRef.current.position.y = 0.535;
       }
     }
 
@@ -718,92 +731,120 @@ export const AgentModel = memo(function AgentModel({
     >
       {/* Shadow blob */}
       <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.13, 20]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.18} />
+        <circleGeometry args={[0.16, 24]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.22} />
       </mesh>
 
-      {/* ── LEGS – capsule-like with rounded ends (Sims style) ── */}
-      <group ref={rightLegRef} position={[-0.052, 0.09, 0]}>
+      {resolvedGlbUrl ? (
+        <RpmAgentModel
+          agentId={agentId}
+          glbUrl={resolvedGlbUrl}
+          status={status}
+          showSpeech={Boolean(activeSpeechBubble)}
+          agentsRef={agentsRef}
+          agentLookupRef={agentLookupRef}
+          scale={resolvedAvatarScale}
+        />
+      ) : (
+        <>
+          {/* ── LEGS – Sims-style smooth capsule limbs ── */}
+      <group ref={rightLegRef} position={[-0.055, 0.09, 0]}>
         {/* Upper leg */}
         <mesh position={[0, 0.05, 0]}>
-          <capsuleGeometry args={[0.038, 0.09, 6, 14]} />
-          <meshLambertMaterial color={trouserColor} />
+          <capsuleGeometry args={[0.040, 0.095, 8, 16]} />
+          <meshStandardMaterial color={trouserColor} roughness={0.7} metalness={0.0} />
         </mesh>
         {/* Lower leg */}
-        <mesh position={[0, -0.055, 0]}>
-          <capsuleGeometry args={[0.032, 0.07, 6, 14]} />
-          <meshLambertMaterial color={bottomStyle === "shorts" ? skin : trouserColor} />
+        <mesh position={[0, -0.058, 0]}>
+          <capsuleGeometry args={[0.034, 0.075, 8, 16]} />
+          <meshStandardMaterial color={bottomStyle === "shorts" ? skin : trouserColor} roughness={0.7} metalness={0.0} />
         </mesh>
-        {/* Shoe – chunky rounded block */}
-        <mesh position={[0, -0.118, 0.012]}>
-          <capsuleGeometry args={[0.032, 0.062, 4, 10]} />
-          <meshLambertMaterial color={shoeColor} />
+        {/* Shoe – glossy for Sims look */}
+        <mesh position={[0, -0.122, 0.014]}>
+          <capsuleGeometry args={[0.034, 0.065, 6, 12]} />
+          <meshStandardMaterial color={shoeColor} roughness={0.35} metalness={0.08} />
         </mesh>
-        {/* Shoe toe */}
-        <mesh position={[0, -0.118, 0.052]}>
-          <sphereGeometry args={[0.028, 10, 8]} />
-          <meshLambertMaterial color={shoeColor} />
+        {/* Shoe toe – rounded sphere */}
+        <mesh position={[0, -0.122, 0.056]}>
+          <sphereGeometry args={[0.030, 12, 10]} />
+          <meshStandardMaterial color={shoeColor} roughness={0.35} metalness={0.08} />
         </mesh>
       </group>
 
-      <group ref={leftLegRef} position={[0.052, 0.09, 0]}>
+      <group ref={leftLegRef} position={[0.055, 0.09, 0]}>
         <mesh position={[0, 0.05, 0]}>
-          <capsuleGeometry args={[0.038, 0.09, 6, 14]} />
-          <meshLambertMaterial color={trouserColor} />
+          <capsuleGeometry args={[0.040, 0.095, 8, 16]} />
+          <meshStandardMaterial color={trouserColor} roughness={0.7} metalness={0.0} />
         </mesh>
-        <mesh position={[0, -0.055, 0]}>
-          <capsuleGeometry args={[0.032, 0.07, 6, 14]} />
-          <meshLambertMaterial color={bottomStyle === "shorts" ? skin : trouserColor} />
+        <mesh position={[0, -0.058, 0]}>
+          <capsuleGeometry args={[0.034, 0.075, 8, 16]} />
+          <meshStandardMaterial color={bottomStyle === "shorts" ? skin : trouserColor} roughness={0.7} metalness={0.0} />
         </mesh>
-        <mesh position={[0, -0.118, 0.012]}>
-          <capsuleGeometry args={[0.032, 0.062, 4, 10]} />
-          <meshLambertMaterial color={shoeColor} />
+        <mesh position={[0, -0.122, 0.014]}>
+          <capsuleGeometry args={[0.034, 0.065, 6, 12]} />
+          <meshStandardMaterial color={shoeColor} roughness={0.35} metalness={0.08} />
         </mesh>
-        <mesh position={[0, -0.118, 0.052]}>
-          <sphereGeometry args={[0.028, 10, 8]} />
-          <meshLambertMaterial color={shoeColor} />
+        <mesh position={[0, -0.122, 0.056]}>
+          <sphereGeometry args={[0.030, 12, 10]} />
+          <meshStandardMaterial color={shoeColor} roughness={0.35} metalness={0.08} />
         </mesh>
       </group>
 
       {/* ── BACKPACK ── */}
       {showBackpack ? (
-        <group position={[0, 0.28, -0.085]}>
+        <group position={[0, 0.29, -0.09]}>
           <mesh>
-            <capsuleGeometry args={[0.07, 0.12, 4, 10]} />
-            <meshLambertMaterial color={accessoryColor} />
+            <capsuleGeometry args={[0.072, 0.13, 6, 12]} />
+            <meshStandardMaterial color={accessoryColor} roughness={0.65} metalness={0.05} />
           </mesh>
-          <mesh position={[-0.055, 0.02, 0.028]}>
-            <capsuleGeometry args={[0.008, 0.14, 4, 8]} />
-            <meshLambertMaterial color="#cbd5e1" />
+          {/* Straps */}
+          <mesh position={[-0.055, 0.02, 0.030]}>
+            <capsuleGeometry args={[0.009, 0.15, 4, 8]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.6} metalness={0.1} />
           </mesh>
-          <mesh position={[0.055, 0.02, 0.028]}>
-            <capsuleGeometry args={[0.008, 0.14, 4, 8]} />
-            <meshLambertMaterial color="#cbd5e1" />
+          <mesh position={[0.055, 0.02, 0.030]}>
+            <capsuleGeometry args={[0.009, 0.15, 4, 8]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.6} metalness={0.1} />
+          </mesh>
+          {/* Zipper pull */}
+          <mesh position={[0, 0.08, 0.075]}>
+            <sphereGeometry args={[0.012, 8, 6]} />
+            <meshStandardMaterial color="#c0c0c8" roughness={0.3} metalness={0.6} />
           </mesh>
         </group>
       ) : null}
 
-      {/* ── TORSO – slightly tapering capsule body (Sims-style) ── */}
-      <mesh position={[0, 0.285, 0]}>
-        <capsuleGeometry args={[0.095, 0.18, 6, 16]} />
-        <meshLambertMaterial ref={bodyMatRef} color={topColor} />
+      {/* ── TORSO – Sims-style with belt line ── */}
+      <mesh position={[0, 0.29, 0]}>
+        <capsuleGeometry args={[0.098, 0.19, 8, 18]} />
+        <meshStandardMaterial ref={bodyMatRef} color={topColor} roughness={0.68} metalness={0.0} />
+      </mesh>
+      {/* Belt */}
+      <mesh position={[0, 0.195, 0]}>
+        <cylinderGeometry args={[0.099, 0.099, 0.022, 20]} />
+        <meshStandardMaterial color={trouserColor} roughness={0.5} metalness={0.15} />
+      </mesh>
+      {/* Belt buckle */}
+      <mesh position={[0, 0.195, 0.1]}>
+        <boxGeometry args={[0.028, 0.018, 0.008]} />
+        <meshStandardMaterial color="#d4af37" roughness={0.25} metalness={0.75} />
       </mesh>
       {/* Collar / neckline detail */}
-      <mesh position={[0, 0.375, 0.07]}>
-        <capsuleGeometry args={[0.025, 0.04, 4, 10]} />
-        <meshLambertMaterial color={topAccentColor} />
+      <mesh position={[0, 0.382, 0.072]}>
+        <capsuleGeometry args={[0.026, 0.042, 6, 12]} />
+        <meshStandardMaterial color={topAccentColor} roughness={0.6} metalness={0.0} />
       </mesh>
       {topStyle === "hoodie" ? (
         <>
           {/* Hood back */}
-          <mesh position={[0, 0.36, -0.055]}>
-            <sphereGeometry args={[0.07, 10, 8]} />
-            <meshLambertMaterial color={topColor} />
+          <mesh position={[0, 0.37, -0.058]}>
+            <sphereGeometry args={[0.072, 12, 10]} />
+            <meshStandardMaterial color={topColor} roughness={0.65} metalness={0.0} />
           </mesh>
           {/* Pouch pocket */}
           <mesh position={[0, 0.24, 0.1]}>
             <capsuleGeometry args={[0.04, 0.045, 4, 10]} />
-            <meshLambertMaterial color={cuffColor} />
+            <meshStandardMaterial color={cuffColor} roughness={0.65} metalness={0.0} />
           </mesh>
         </>
       ) : null}
@@ -812,36 +853,43 @@ export const AgentModel = memo(function AgentModel({
           {/* Lapels */}
           <mesh position={[-0.038, 0.32, 0.098]}>
             <boxGeometry args={[0.04, 0.09, 0.012]} />
-            <meshLambertMaterial color={topAccentColor} />
+            <meshStandardMaterial color={topAccentColor} roughness={0.55} metalness={0.05} />
           </mesh>
           <mesh position={[0.038, 0.32, 0.098]}>
             <boxGeometry args={[0.04, 0.09, 0.012]} />
-            <meshLambertMaterial color={topAccentColor} />
+            <meshStandardMaterial color={topAccentColor} roughness={0.55} metalness={0.05} />
           </mesh>
           {/* Button strip */}
           <mesh position={[0, 0.28, 0.1]}>
             <boxGeometry args={[0.016, 0.16, 0.01]} />
-            <meshLambertMaterial color="#f8fafc" />
+            <meshStandardMaterial color="#f8fafc" roughness={0.4} metalness={0.1} />
           </mesh>
+          {/* Buttons */}
+          {([-0.04, -0.01, 0.025] as const).map((by, i) => (
+            <mesh key={i} position={[0, 0.28 + by, 0.106]}>
+              <sphereGeometry args={[0.0055, 8, 6]} />
+              <meshStandardMaterial color="#c8c8d0" roughness={0.3} metalness={0.4} />
+            </mesh>
+          ))}
         </>
       ) : null}
 
-      {/* ── RIGHT ARM – rounded capsule ── */}
-      <group ref={rightArmRef} position={[-0.13, 0.31, 0]}>
+      {/* ── RIGHT ARM – smooth capsule Sims-style ── */}
+      <group ref={rightArmRef} position={[-0.135, 0.315, 0]}>
         {/* Upper arm */}
-        <mesh position={[0, -0.07, 0]}>
-          <capsuleGeometry args={[0.034, 0.1, 6, 12]} />
-          <meshLambertMaterial color={sleeveColor} />
+        <mesh position={[0, -0.072, 0]}>
+          <capsuleGeometry args={[0.036, 0.105, 8, 14]} />
+          <meshStandardMaterial color={sleeveColor} roughness={0.65} metalness={0.0} />
         </mesh>
         {/* Forearm */}
-        <mesh position={[0, -0.175, 0]}>
-          <capsuleGeometry args={[0.028, 0.08, 6, 12]} />
-          <meshLambertMaterial color={topStyle === "hoodie" ? cuffColor : sleeveColor} />
+        <mesh position={[0, -0.18, 0]}>
+          <capsuleGeometry args={[0.030, 0.085, 8, 14]} />
+          <meshStandardMaterial color={topStyle === "hoodie" ? cuffColor : sleeveColor} roughness={0.65} metalness={0.0} />
         </mesh>
-        {/* Hand */}
-        <mesh position={[0, -0.24, 0]}>
-          <sphereGeometry args={[0.028, 12, 10]} />
-          <meshLambertMaterial color={skin} />
+        {/* Hand – round Sims sphere hand */}
+        <mesh position={[0, -0.248, 0]}>
+          <sphereGeometry args={[0.030, 14, 12]} />
+          <meshStandardMaterial color={skin} roughness={0.55} metalness={0.0} />
         </mesh>
 
         {/* Ping-pong paddle */}
@@ -910,118 +958,118 @@ export const AgentModel = memo(function AgentModel({
       </group>
 
       {/* ── LEFT ARM ── */}
-      <group ref={leftArmRef} position={[0.13, 0.31, 0]}>
-        <mesh position={[0, -0.07, 0]}>
-          <capsuleGeometry args={[0.034, 0.1, 6, 12]} />
-          <meshLambertMaterial color={sleeveColor} />
+      <group ref={leftArmRef} position={[0.135, 0.315, 0]}>
+        <mesh position={[0, -0.072, 0]}>
+          <capsuleGeometry args={[0.036, 0.105, 8, 14]} />
+          <meshStandardMaterial color={sleeveColor} roughness={0.65} metalness={0.0} />
         </mesh>
-        <mesh position={[0, -0.175, 0]}>
-          <capsuleGeometry args={[0.028, 0.08, 6, 12]} />
-          <meshLambertMaterial color={topStyle === "hoodie" ? cuffColor : sleeveColor} />
+        <mesh position={[0, -0.18, 0]}>
+          <capsuleGeometry args={[0.030, 0.085, 8, 14]} />
+          <meshStandardMaterial color={topStyle === "hoodie" ? cuffColor : sleeveColor} roughness={0.65} metalness={0.0} />
         </mesh>
-        <mesh position={[0, -0.24, 0]}>
-          <sphereGeometry args={[0.028, 12, 10]} />
-          <meshLambertMaterial color={skin} />
+        <mesh position={[0, -0.248, 0]}>
+          <sphereGeometry args={[0.030, 14, 12]} />
+          <meshStandardMaterial color={skin} roughness={0.55} metalness={0.0} />
         </mesh>
       </group>
 
       {/* ── NECK ── */}
-      <mesh position={[0, 0.405, 0]}>
-        <capsuleGeometry args={[0.038, 0.04, 4, 10]} />
-        <meshLambertMaterial color={skin} />
+      <mesh position={[0, 0.412, 0]}>
+        <capsuleGeometry args={[0.040, 0.044, 6, 12]} />
+        <meshStandardMaterial color={skin} roughness={0.55} metalness={0.0} />
       </mesh>
 
-      {/* ── HEAD – sphere (Sims hallmark!) ── */}
-      <mesh position={[0, 0.49, 0]}>
-        <sphereGeometry args={[0.095, 20, 16]} />
-        <meshLambertMaterial attach="material-0" color={skin} />
+      {/* ── HEAD – large sphere, Sims hallmark – bigger than before ── */}
+      <mesh position={[0, 0.505, 0]}>
+        <sphereGeometry args={[0.105, 24, 20]} />
+        <meshStandardMaterial color={skin} roughness={0.52} metalness={0.0} />
       </mesh>
-      {/* ── HAIR – sphere-based for round Sims head (y=0.49, r=0.095) ── */}
+      {/* ── HAIR – sphere-based for round Sims head (y=0.505, r=0.105) ── */}
       {hairStyle === "short" ? (
-        <mesh position={[0, 0.555, 0]}>
-          <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-          <meshLambertMaterial color={hairColor} side={2} />
+        <mesh position={[0, 0.578, 0]}>
+          <sphereGeometry args={[0.100, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+          <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} side={2} />
         </mesh>
       ) : null}
       {hairStyle === "parted" ? (
         <>
-          <mesh position={[0, 0.555, 0]}>
-            <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshLambertMaterial color={hairColor} side={2} />
+          <mesh position={[0, 0.578, 0]}>
+            <sphereGeometry args={[0.100, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} side={2} />
           </mesh>
-          <mesh position={[-0.03, 0.59, 0.015]} rotation={[0.1, 0, -0.22]}>
-            <capsuleGeometry args={[0.016, 0.07, 4, 8]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[-0.032, 0.608, 0.016]} rotation={[0.1, 0, -0.22]}>
+            <capsuleGeometry args={[0.017, 0.074, 4, 8]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
         </>
       ) : null}
       {hairStyle === "spiky" ? (
         <>
-          <mesh position={[0, 0.555, 0]}>
-            <sphereGeometry args={[0.088, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshLambertMaterial color={hairColor} side={2} />
+          <mesh position={[0, 0.578, 0]}>
+            <sphereGeometry args={[0.098, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} side={2} />
           </mesh>
-          <mesh position={[-0.045, 0.6, 0.01]} rotation={[0, 0, -0.28]}>
-            <capsuleGeometry args={[0.016, 0.055, 4, 8]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[-0.048, 0.628, 0.01]} rotation={[0, 0, -0.28]}>
+            <capsuleGeometry args={[0.017, 0.058, 4, 8]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
-          <mesh position={[0, 0.615, 0.01]}>
-            <capsuleGeometry args={[0.016, 0.065, 4, 8]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[0, 0.642, 0.01]}>
+            <capsuleGeometry args={[0.017, 0.068, 4, 8]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
-          <mesh position={[0.045, 0.6, 0.01]} rotation={[0, 0, 0.28]}>
-            <capsuleGeometry args={[0.016, 0.055, 4, 8]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[0.048, 0.628, 0.01]} rotation={[0, 0, 0.28]}>
+            <capsuleGeometry args={[0.017, 0.058, 4, 8]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
         </>
       ) : null}
       {hairStyle === "bun" ? (
         <>
-          <mesh position={[0, 0.555, 0]}>
-            <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshLambertMaterial color={hairColor} side={2} />
+          <mesh position={[0, 0.578, 0]}>
+            <sphereGeometry args={[0.100, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} side={2} />
           </mesh>
-          <mesh position={[0, 0.59, -0.06]}>
-            <sphereGeometry args={[0.038, 14, 12]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[0, 0.618, -0.065]}>
+            <sphereGeometry args={[0.040, 16, 14]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
         </>
       ) : null}
       {hairStyle === "buzz" ? (
-        <mesh position={[0, 0.542, 0]}>
-          <sphereGeometry args={[0.088, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.45]} />
-          <meshLambertMaterial color={hairColor} side={2} />
+        <mesh position={[0, 0.562, 0]}>
+          <sphereGeometry args={[0.098, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.45]} />
+          <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} side={2} />
         </mesh>
       ) : null}
       {hairStyle === "long" ? (
         <>
-          <mesh position={[0, 0.555, 0]}>
-            <sphereGeometry args={[0.092, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshLambertMaterial color={hairColor} side={2} />
+          <mesh position={[0, 0.578, 0]}>
+            <sphereGeometry args={[0.102, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} side={2} />
           </mesh>
-          <mesh position={[0, 0.44, -0.085]}>
-            <capsuleGeometry args={[0.052, 0.19, 4, 10]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[0, 0.455, -0.09]}>
+            <capsuleGeometry args={[0.055, 0.20, 4, 10]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
-          <mesh position={[-0.088, 0.44, -0.02]}>
-            <capsuleGeometry args={[0.025, 0.18, 4, 8]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[-0.092, 0.455, -0.022]}>
+            <capsuleGeometry args={[0.027, 0.19, 4, 8]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
-          <mesh position={[0.088, 0.44, -0.02]}>
-            <capsuleGeometry args={[0.025, 0.18, 4, 8]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[0.092, 0.455, -0.022]}>
+            <capsuleGeometry args={[0.027, 0.19, 4, 8]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
         </>
       ) : null}
       {hairStyle === "ponytail" ? (
         <>
-          <mesh position={[0, 0.555, 0]}>
-            <sphereGeometry args={[0.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshLambertMaterial color={hairColor} side={2} />
+          <mesh position={[0, 0.578, 0]}>
+            <sphereGeometry args={[0.100, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} side={2} />
           </mesh>
-          <mesh position={[0, 0.5, -0.11]} rotation={[0.35, 0, 0]}>
-            <capsuleGeometry args={[0.022, 0.1, 4, 10]} />
-            <meshLambertMaterial color={hairColor} />
+          <mesh position={[0, 0.518, -0.115]} rotation={[0.35, 0, 0]}>
+            <capsuleGeometry args={[0.024, 0.105, 4, 10]} />
+            <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
           </mesh>
         </>
       ) : null}
@@ -1029,49 +1077,49 @@ export const AgentModel = memo(function AgentModel({
         <>
           {(
             [
-              [0, 0.586, 0.015],
-              [-0.058, 0.568, 0.025],
-              [0.058, 0.568, 0.025],
-              [-0.065, 0.552, -0.04],
-              [0.065, 0.552, -0.04],
-              [0, 0.555, -0.065],
-              [-0.04, 0.582, -0.055],
-              [0.04, 0.582, -0.055],
+              [0, 0.608, 0.015],
+              [-0.060, 0.590, 0.025],
+              [0.060, 0.590, 0.025],
+              [-0.068, 0.572, -0.042],
+              [0.068, 0.572, -0.042],
+              [0, 0.575, -0.068],
+              [-0.042, 0.604, -0.058],
+              [0.042, 0.604, -0.058],
             ] as const
           ).map(([x, y, z]) => (
             <mesh key={`${x}-${y}-${z}`} position={[x, y, z]}>
-              <sphereGeometry args={[0.045, 10, 10]} />
-              <meshLambertMaterial color={hairColor} />
+              <sphereGeometry args={[0.048, 12, 12]} />
+              <meshStandardMaterial color={hairColor} roughness={0.75} metalness={0.0} />
             </mesh>
           ))}
         </>
       ) : null}
 
-      {/* ── HAT accessories – adjusted for sphere head top ~0.585 ── */}
+      {/* ── HAT accessories – adjusted for sphere head top ~0.610 ── */}
       {hatStyle === "cap" ? (
         <>
           {/* Cap crown – half-sphere */}
-          <mesh position={[0, 0.572, 0]}>
-            <sphereGeometry args={[0.098, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6]} />
-            <meshLambertMaterial color={accessoryColor} side={2} />
+          <mesh position={[0, 0.596, 0]}>
+            <sphereGeometry args={[0.108, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6]} />
+            <meshStandardMaterial color={accessoryColor} roughness={0.6} metalness={0.05} side={2} />
           </mesh>
           {/* Brim */}
-          <mesh position={[0, 0.49, 0.072]} rotation={[0.32, 0, 0]}>
-            <capsuleGeometry args={[0.045, 0.045, 4, 10]} />
-            <meshLambertMaterial color={accessoryColor} />
+          <mesh position={[0, 0.505, 0.076]} rotation={[0.32, 0, 0]}>
+            <capsuleGeometry args={[0.048, 0.048, 6, 12]} />
+            <meshStandardMaterial color={accessoryColor} roughness={0.6} metalness={0.05} />
           </mesh>
         </>
       ) : null}
       {hatStyle === "beanie" ? (
         <>
-          <mesh position={[0, 0.568, 0]}>
-            <sphereGeometry args={[0.1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
-            <meshLambertMaterial color={accessoryColor} side={2} />
+          <mesh position={[0, 0.592, 0]}>
+            <sphereGeometry args={[0.110, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
+            <meshStandardMaterial color={accessoryColor} roughness={0.72} metalness={0.0} side={2} />
           </mesh>
           {/* Pom-pom */}
-          <mesh position={[0, 0.618, 0]}>
-            <sphereGeometry args={[0.028, 10, 8]} />
-            <meshLambertMaterial color={accessoryColor} />
+          <mesh position={[0, 0.648, 0]}>
+            <sphereGeometry args={[0.030, 12, 10]} />
+            <meshStandardMaterial color={accessoryColor} roughness={0.72} metalness={0.0} />
           </mesh>
         </>
       ) : null}
@@ -1079,99 +1127,111 @@ export const AgentModel = memo(function AgentModel({
       {/* ── HEADSET ── */}
       {showHeadset ? (
         <>
-          <mesh position={[0, 0.555, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <torusGeometry args={[0.095, 0.009, 8, 24, Math.PI]} />
-            <meshLambertMaterial color="#94a3b8" />
+          <mesh position={[0, 0.578, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <torusGeometry args={[0.105, 0.010, 10, 28, Math.PI]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.4} metalness={0.4} />
           </mesh>
-          <mesh position={[-0.106, 0.49, 0]}>
-            <capsuleGeometry args={[0.016, 0.03, 4, 8]} />
-            <meshLambertMaterial color="#475569" />
+          <mesh position={[-0.117, 0.505, 0]}>
+            <capsuleGeometry args={[0.018, 0.034, 6, 10]} />
+            <meshStandardMaterial color="#475569" roughness={0.5} metalness={0.3} />
           </mesh>
-          <mesh position={[0.106, 0.49, 0]}>
-            <capsuleGeometry args={[0.016, 0.03, 4, 8]} />
-            <meshLambertMaterial color="#475569" />
+          <mesh position={[0.117, 0.505, 0]}>
+            <capsuleGeometry args={[0.018, 0.034, 6, 10]} />
+            <meshStandardMaterial color="#475569" roughness={0.5} metalness={0.3} />
           </mesh>
-          <mesh position={[0.09, 0.44, 0.06]} rotation={[0.25, 0.25, -0.4]}>
-            <boxGeometry args={[0.012, 0.06, 0.012]} />
-            <meshLambertMaterial color="#94a3b8" />
+          {/* Mic boom */}
+          <mesh position={[0.092, 0.455, 0.065]} rotation={[0.25, 0.25, -0.4]}>
+            <boxGeometry args={[0.012, 0.064, 0.012]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.4} metalness={0.4} />
           </mesh>
         </>
       ) : null}
 
-      {/* ── EYEBROWS – on sphere surface at ~y=0.515, z=0.088 ── */}
-      <mesh ref={leftBrowRef} position={[-0.038, 0.515, 0.085]}>
-        <capsuleGeometry args={[0.005, 0.034, 4, 6]} />
-        <meshBasicMaterial color="#342016" />
+      {/* ── EYEBROWS – on sphere surface at ~y=0.530, z=0.098 ── */}
+      <mesh ref={leftBrowRef} position={[-0.040, 0.530, 0.097]}>
+        <capsuleGeometry args={[0.0055, 0.036, 4, 6]} />
+        <meshBasicMaterial color="#2a1508" />
       </mesh>
-      <mesh ref={rightBrowRef} position={[0.038, 0.515, 0.085]}>
-        <capsuleGeometry args={[0.005, 0.034, 4, 6]} />
+      <mesh ref={rightBrowRef} position={[0.040, 0.530, 0.097]}>
+        <capsuleGeometry args={[0.0055, 0.036, 4, 6]} />
         <meshBasicMaterial color="#342016" />
       </mesh>
 
       {/* ── EYES – sphere whites + iris for Sims look ── */}
       {/* White of left eye */}
-      <mesh ref={leftEyeRef} position={[-0.038, 0.492, 0.088]}>
-        <sphereGeometry args={[0.016, 10, 8]} />
-        <meshBasicMaterial color="#f0f0f0" />
+      <mesh ref={leftEyeRef} position={[-0.042, 0.508, 0.098]}>
+        <sphereGeometry args={[0.018, 12, 10]} />
+        <meshBasicMaterial color="#f8f8f8" />
       </mesh>
-      {/* Iris/pupil left */}
-      <mesh position={[-0.038, 0.492, 0.1]}>
-        <circleGeometry args={[0.009, 10]} />
-        <meshBasicMaterial color="#1a1a2e" />
+      {/* Iris/pupil left – colored iris */}
+      <mesh position={[-0.042, 0.508, 0.113]}>
+        <circleGeometry args={[0.010, 12]} />
+        <meshBasicMaterial color="#1a3a7a" />
+      </mesh>
+      {/* Pupil center */}
+      <mesh position={[-0.042, 0.508, 0.115]}>
+        <circleGeometry args={[0.0055, 10]} />
+        <meshBasicMaterial color="#0a0a16" />
       </mesh>
       {/* Highlight left */}
-      <mesh ref={leftEyeHighlightRef} position={[-0.033, 0.496, 0.102]}>
-        <circleGeometry args={[0.0035, 6]} />
+      <mesh ref={leftEyeHighlightRef} position={[-0.037, 0.512, 0.117]}>
+        <circleGeometry args={[0.0040, 6]} />
         <meshBasicMaterial color="#fff" />
       </mesh>
 
       {/* White of right eye */}
-      <mesh ref={rightEyeRef} position={[0.038, 0.492, 0.088]}>
-        <sphereGeometry args={[0.016, 10, 8]} />
-        <meshBasicMaterial color="#f0f0f0" />
+      <mesh ref={rightEyeRef} position={[0.042, 0.508, 0.098]}>
+        <sphereGeometry args={[0.018, 12, 10]} />
+        <meshBasicMaterial color="#f8f8f8" />
       </mesh>
       {/* Iris/pupil right */}
-      <mesh position={[0.038, 0.492, 0.1]}>
-        <circleGeometry args={[0.009, 10]} />
-        <meshBasicMaterial color="#1a1a2e" />
+      <mesh position={[0.042, 0.508, 0.113]}>
+        <circleGeometry args={[0.010, 12]} />
+        <meshBasicMaterial color="#1a3a7a" />
+      </mesh>
+      <mesh position={[0.042, 0.508, 0.115]}>
+        <circleGeometry args={[0.0055, 10]} />
+        <meshBasicMaterial color="#0a0a16" />
       </mesh>
       {/* Highlight right */}
-      <mesh ref={rightEyeHighlightRef} position={[0.043, 0.496, 0.102]}>
-        <circleGeometry args={[0.0035, 6]} />
+      <mesh ref={rightEyeHighlightRef} position={[0.047, 0.512, 0.117]}>
+        <circleGeometry args={[0.0040, 6]} />
         <meshBasicMaterial color="#fff" />
       </mesh>
 
       {/* ── GLASSES ── */}
       {showGlasses ? (
         <>
-          <mesh position={[-0.038, 0.492, 0.098]}>
-            <torusGeometry args={[0.018, 0.0045, 6, 14]} />
-            <meshBasicMaterial color="#111827" />
+          <mesh position={[-0.042, 0.508, 0.108]}>
+            <torusGeometry args={[0.020, 0.0050, 8, 16]} />
+            <meshStandardMaterial color="#1a1a2a" roughness={0.3} metalness={0.6} />
           </mesh>
-          <mesh position={[0.038, 0.492, 0.098]}>
-            <torusGeometry args={[0.018, 0.0045, 6, 14]} />
-            <meshBasicMaterial color="#111827" />
+          <mesh position={[0.042, 0.508, 0.108]}>
+            <torusGeometry args={[0.020, 0.0050, 8, 16]} />
+            <meshStandardMaterial color="#1a1a2a" roughness={0.3} metalness={0.6} />
           </mesh>
-          <mesh position={[0, 0.492, 0.098]}>
-            <capsuleGeometry args={[0.0035, 0.015, 4, 6]} />
-            <meshBasicMaterial color="#111827" />
+          <mesh position={[0, 0.508, 0.108]}>
+            <capsuleGeometry args={[0.0038, 0.016, 4, 6]} />
+            <meshStandardMaterial color="#1a1a2a" roughness={0.3} metalness={0.6} />
           </mesh>
         </>
       ) : null}
 
-      {/* ── MOUTH – curved arc for Sims smile ── */}
-      <mesh ref={mouthRef} position={[0, 0.468, 0.09]}>
-        <torusGeometry args={[0.016, 0.004, 6, 10, Math.PI]} />
-        <meshBasicMaterial color="#c0605a" />
+      {/* ── MOUTH – curved arc for Sims smile – bigger ── */}
+      <mesh ref={mouthRef} position={[0, 0.482, 0.102]}>
+        <torusGeometry args={[0.018, 0.0045, 8, 12, Math.PI]} />
+        <meshBasicMaterial color="#c05050" />
       </mesh>
-      <mesh ref={leftMouthCornerRef} position={[-0.016, 0.468, 0.09]} visible={false}>
-        <sphereGeometry args={[0.005, 6, 6]} />
-        <meshBasicMaterial color="#c0605a" />
+      <mesh ref={leftMouthCornerRef} position={[-0.018, 0.482, 0.102]} visible={false}>
+        <sphereGeometry args={[0.0055, 6, 6]} />
+        <meshBasicMaterial color="#c05050" />
       </mesh>
-      <mesh ref={rightMouthCornerRef} position={[0.016, 0.468, 0.09]} visible={false}>
-        <sphereGeometry args={[0.005, 6, 6]} />
-        <meshBasicMaterial color="#c0605a" />
+      <mesh ref={rightMouthCornerRef} position={[0.018, 0.482, 0.102]} visible={false}>
+        <sphereGeometry args={[0.0055, 6, 6]} />
+        <meshBasicMaterial color="#c05050" />
       </mesh>
+        </>
+      )}
       <mesh
         ref={pulseRingRef}
         position={[0, 0.005, 0]}

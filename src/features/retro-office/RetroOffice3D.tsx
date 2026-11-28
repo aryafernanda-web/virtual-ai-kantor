@@ -206,6 +206,7 @@ import {
   FloorAndWalls as SceneFloorAndWalls,
   WallPictures as SceneWallPictures,
 } from "@/features/retro-office/scene/environment";
+import { Floor2Structure } from "@/features/retro-office/scene/Floor2Structure";
 import {
   CAMERA_PRESETS as CAMERA_PRESET_MAP,
   CameraAnimator as CameraPresetAnimator,
@@ -2617,6 +2618,7 @@ export function RetroOffice3D({
     standupMeeting?.phase === "gathering" ||
     standupMeeting?.phase === "in_progress";
   // New Idea 2: camera preset target ref (shared into Canvas).
+  const [activeFloor, setActiveFloor] = useState<1 | 2 | "all">("all");
   const cameraPresetRef = useRef<{
     pos: [number, number, number];
     target: [number, number, number];
@@ -2771,9 +2773,16 @@ export function RetroOffice3D({
     [agents, janitorActors],
   );
 
+  const visibleFurniture = useMemo(
+    () =>
+      activeFloor === 1
+        ? furniture.filter((item) => (item.elevation ?? 0) < 1.0)
+        : furniture,
+    [activeFloor, furniture],
+  );
   const deskItems = useMemo(
-    () => furniture.filter((item) => item.type === "desk_cubicle"),
-    [furniture],
+    () => visibleFurniture.filter((item) => item.type === "desk_cubicle"),
+    [visibleFurniture],
   );
   const deskLocations = useMemo(() => getDeskLocations(furniture), [furniture]);
   const assignedDeskIndexByAgentId = useMemo(() => {
@@ -2958,12 +2967,12 @@ export function RetroOffice3D({
     [furniture],
   );
   const wallItems = useMemo(
-    () => furniture.filter((item) => item.type === "wall"),
-    [furniture],
+    () => visibleFurniture.filter((item) => item.type === "wall"),
+    [visibleFurniture],
   );
   const chairItems = useMemo(
-    () => furniture.filter((item) => item.type === "chair"),
-    [furniture],
+    () => visibleFurniture.filter((item) => item.type === "chair"),
+    [visibleFurniture],
   );
   const activeAtm = useMemo(
     () =>
@@ -5287,27 +5296,38 @@ export function RetroOffice3D({
             />
 
             {/* Keep office lighting static to avoid extra scene churn from ambience effects. */}
-            <ambientLight intensity={0.72} color="#d8d4c8" />
+            <ambientLight intensity={0.95} color="#fff8f0" />
             <directionalLight
               position={[8, 14, 6]}
-              intensity={1.1}
-              color="#f6f1e6"
+              intensity={1.6}
+              color="#fff5e8"
               castShadow
-              shadow-mapSize={[1024, 1024]}
+              shadow-mapSize={[2048, 2048]}
               shadow-bias={-0.0002}
               shadow-normalBias={0.02}
             />
             <directionalLight
               position={[-5, 8, -4]}
-              intensity={0.4}
-              color="#7090ff"
+              intensity={0.55}
+              color="#8ab0ff"
             />
+            {/* Warm fill from below-right for Sims-style character depth */}
+            <pointLight position={[6, 2, 2]} intensity={0.4} color="#ffddaa" distance={18} />
+            {/* Cool rim light from behind */}
+            <directionalLight position={[0, 6, -10]} intensity={0.3} color="#c0d8ff" />
 
             {/* Floor + walls — always visible, no async loading. */}
             <SceneFloorAndWalls showRemoteOffice={remoteOfficeEnabled} />
 
             {/* Wall pictures — procedural, no async loading. */}
             <SceneWallPictures showRemoteOffice={remoteOfficeEnabled} />
+
+            {/* Floor 2 structure — hidden when viewing Floor 1 so isometric view is unobstructed. */}
+            {activeFloor !== 1 ? (
+              <Suspense fallback={null}>
+                <Floor2Structure />
+              </Suspense>
+            ) : null}
 
             {/* Environment lighting — async, wrapped in its own Suspense so floor stays visible. */}
             <Suspense fallback={null}>
@@ -5332,7 +5352,7 @@ export function RetroOffice3D({
                   items={chairItems}
                 />
               ) : null}
-              {furniture.map((item) =>
+              {visibleFurniture.map((item) =>
                 item.type === "wall" ? (
                   editMode ? (
                     <PrimitiveWallSegmentModel
@@ -5904,6 +5924,31 @@ export function RetroOffice3D({
                 {icon}
               </button>
             ))}
+            <div className="ml-1 flex items-center gap-1 rounded-md border border-amber-900/25 bg-[#120e08]/85 p-0.5 backdrop-blur-sm">
+              {(
+                [
+                  { id: 1 as const, label: "Lantai 1", preset: "floor1" as const },
+                  { id: 2 as const, label: "Lantai 2", preset: "floor2" as const },
+                  { id: "all" as const, label: "Semua Lantai", preset: "allFloors" as const },
+                ]
+              ).map(({ id, label, preset }) => (
+                <button
+                  key={String(id)}
+                  type="button"
+                  onClick={() => {
+                    setActiveFloor(id);
+                    cameraPresetRef.current = CAMERA_PRESET_MAP[preset];
+                  }}
+                  className={`rounded px-2 py-1 text-[10px] font-semibold tracking-wide transition-colors ${
+                    activeFloor === id
+                      ? "bg-blue-600/80 text-white shadow-sm"
+                      : "text-amber-200/70 hover:bg-[#2a1e14] hover:text-amber-100"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           {standupMeeting ? (
             <button
