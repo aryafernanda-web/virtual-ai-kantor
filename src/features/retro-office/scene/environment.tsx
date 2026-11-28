@@ -237,14 +237,50 @@ export const FloorAndWalls = memo(function FloorAndWalls({
         <meshStandardMaterial color="#1b232a" roughness={0.96} metalness={0.04} />
       </mesh>
 
+      {/* ── MAIN OFFICE FLOOR: warm honey-oak hardwood (matches reference image) ── */}
       <mesh
         position={[localOfficeCenterX, 0, localOfficeCenterZ]}
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
       >
         <planeGeometry args={[localOfficeWidth, localOfficeHeight, 22, 14]} />
-        <meshStandardMaterial color="#d8d0c3" roughness={0.48} metalness={0.06} />
+        <meshStandardMaterial color="#c8956a" roughness={0.42} metalness={0.04} />
       </mesh>
+      {/* Wood plank grain lines (horizontal, running east-west) */}
+      {Array.from({ length: 32 }).map((_, i) => {
+        const z = localNorthWallZ + (i + 0.5) * (localOfficeHeight / 32);
+        return (
+          <mesh key={`main-plank-h-${i}`} position={[localOfficeCenterX, 0.001, z]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[localOfficeWidth, 0.009]} />
+            <meshBasicMaterial color="#a06840" transparent opacity={0.32} />
+          </mesh>
+        );
+      })}
+      {/* White marble walkway strip (center aisle running north-south) */}
+      {(() => {
+        const [aisleW] = toWorld(820, 0);
+        const [aisleE] = toWorld(1000, 0);
+        const aisleCX = (aisleW + aisleE) / 2;
+        const aisleWidth = Math.abs(aisleE - aisleW);
+        return (
+          <>
+            <mesh position={[aisleCX, 0.002, localOfficeCenterZ]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[aisleWidth, localOfficeHeight]} />
+              <meshStandardMaterial color="#f0ece6" roughness={0.28} metalness={0.1} />
+            </mesh>
+            {/* Marble tile lines */}
+            {Array.from({ length: 18 }).map((_, i) => {
+              const mz = localNorthWallZ + (i + 0.5) * (localOfficeHeight / 18);
+              return (
+                <mesh key={`marble-line-${i}`} position={[aisleCX, 0.003, mz]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <planeGeometry args={[aisleWidth, 0.007]} />
+                  <meshBasicMaterial color="#d8d4cc" transparent opacity={0.5} />
+                </mesh>
+              );
+            })}
+          </>
+        );
+      })()}
 
       {showRemoteOffice ? (
         <>
@@ -508,35 +544,10 @@ export const FloorAndWalls = memo(function FloorAndWalls({
         </>
       ) : null}
 
-      {Array.from({ length: 28 }).map((_, index) => {
-        const z =
-          localOfficeCenterZ - localOfficeHeight / 2 + (index + 1) * (localOfficeHeight / 28);
-        return (
-          <group key={`floor-line-group-${index}`}>
-            {/* Horizontal tile lines */}
-            <mesh
-              position={[localOfficeCenterX, 0.001, z]}
-              rotation={[-Math.PI / 2, 0, 0]}
-            >
-              <planeGeometry args={[localOfficeWidth, 0.006]} />
-              <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
-            </mesh>
-            {showRemoteOffice ? (
-              <mesh
-                position={[localOfficeCenterX, 0.001, z + remoteOfficeOffsetZ]}
-                rotation={[-Math.PI / 2, 0, 0]}
-              >
-                <planeGeometry args={[localOfficeWidth, 0.006]} />
-                <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
-              </mesh>
-            ) : null}
-          </group>
-        );
-      })}
-      {/* Vertical tile lines */}
-      {Array.from({ length: 20 }).map((_, index) => {
+      {/* Wood plank vertical grain accents */}
+      {Array.from({ length: 22 }).map((_, index) => {
         const x =
-          localOfficeCenterX - localOfficeWidth / 2 + (index + 1) * (localOfficeWidth / 20);
+          localOfficeCenterX - localOfficeWidth / 2 + (index + 1) * (localOfficeWidth / 22);
         return (
           <group key={`floor-vline-group-${index}`}>
             <mesh
@@ -544,7 +555,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
               rotation={[-Math.PI / 2, 0, 0]}
             >
               <planeGeometry args={[0.006, localOfficeHeight]} />
-              <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
+              <meshBasicMaterial color="#96582a" transparent opacity={0.18} />
             </mesh>
             {showRemoteOffice ? (
               <mesh
@@ -552,7 +563,7 @@ export const FloorAndWalls = memo(function FloorAndWalls({
                 rotation={[-Math.PI / 2, 0, 0]}
               >
                 <planeGeometry args={[0.006, localOfficeHeight]} />
-                <meshBasicMaterial color="#c8bfae" transparent opacity={0.35} />
+                <meshBasicMaterial color="#96582a" transparent opacity={0.18} />
               </mesh>
             ) : null}
           </group>
@@ -879,13 +890,6 @@ export const FloorAndWalls = memo(function FloorAndWalls({
         const wallColor = "#1e293b";
         const wallEmissive = "#0f172a";
         const wallRoughness = 0.6;
-        const windowGlassProps = {
-          color: "#8ec5fc",
-          roughness: 0.05,
-          metalness: 0.12,
-          transparent: true,
-          opacity: 0.22,
-        };
         const northMullionCount = 12;
         const westMullionCount = 8;
 
@@ -894,7 +898,12 @@ export const FloorAndWalls = memo(function FloorAndWalls({
             {/* ── PANORAMIC NORTH GLASS WALL + CITY SKYLINE BACKDROP (Image 2 style) ── */}
             <mesh position={[localOfficeCenterX, wallH / 2, localNorthWallZ]}>
               <boxGeometry args={[localOfficeWidth, wallH, 0.04]} />
-              <meshStandardMaterial {...windowGlassProps} />
+              <meshStandardMaterial color="#b8d8f8" roughness={0.03} metalness={0.08} transparent opacity={0.28} />
+            </mesh>
+            {/* Sky backdrop behind north glass & skyline */}
+            <mesh position={[localOfficeCenterX, wallH * 0.9, localNorthWallZ - 4.2]}>
+              <planeGeometry args={[localOfficeWidth + 6, wallH * 2.4]} />
+              <meshBasicMaterial color="#c8e8ff" />
             </mesh>
             {/* Bottom sill & top header */}
             <mesh position={[localOfficeCenterX, 0.09, localNorthWallZ]} receiveShadow>
@@ -918,18 +927,28 @@ export const FloorAndWalls = memo(function FloorAndWalls({
             {/* Stylized City Skyline outside North glass windows */}
             {Array.from({ length: 14 }).map((_, idx) => {
               const bx = localWestWallX + 1.1 + idx * (localOfficeWidth / 14);
-              const bh = 1.4 + ((idx * 37) % 10) * 0.22;
+              const bh = 1.6 + ((idx * 37) % 10) * 0.28;
               const bw = 1.2 + ((idx * 19) % 5) * 0.18;
               return (
                 <group key={`skyline-n-${idx}`} position={[bx, bh / 2 - 0.1, localNorthWallZ - 1.6 - (idx % 3) * 0.7]}>
                   <mesh>
                     <boxGeometry args={[bw, bh, 0.45]} />
-                    <meshStandardMaterial color={idx % 2 === 0 ? "#1e3a5f" : "#274c77"} roughness={0.85} />
+                    <meshStandardMaterial color={idx % 3 === 0 ? "#4a7fa8" : idx % 3 === 1 ? "#5b6fa0" : "#3a6080"} roughness={0.6} />
                   </mesh>
+                  {/* Window glow on buildings */}
                   <mesh position={[0, bh * 0.15, 0.23]}>
-                    <planeGeometry args={[bw * 0.65, bh * 0.55]} />
-                    <meshBasicMaterial color="#93c5fd" transparent opacity={0.18} />
+                    <planeGeometry args={[bw * 0.65, bh * 0.65]} />
+                    <meshBasicMaterial color="#c8e8ff" transparent opacity={0.32} />
                   </mesh>
+                  {/* Window grid on buildings */}
+                  {Array.from({ length: 3 }).map((__, wy) => (
+                    Array.from({ length: 4 }).map((_, wx) => (
+                      <mesh key={`win-${idx}-${wy}-${wx}`} position={[-bw * 0.3 + wx * bw * 0.2, -bh * 0.1 + wy * bh * 0.18, 0.24]}>
+                        <planeGeometry args={[bw * 0.12, bh * 0.08]} />
+                        <meshBasicMaterial color="#ffe8a0" transparent opacity={0.35} />
+                      </mesh>
+                    ))
+                  ))}
                 </group>
               );
             })}
@@ -955,7 +974,12 @@ export const FloorAndWalls = memo(function FloorAndWalls({
             {/* ── PANORAMIC WEST GLASS WALL + CITY SKYLINE ── */}
             <mesh position={[localWestWallX, wallH / 2, localOfficeCenterZ]}>
               <boxGeometry args={[0.04, wallH, localOfficeHeight]} />
-              <meshStandardMaterial {...windowGlassProps} />
+              <meshStandardMaterial color="#b8d8f8" roughness={0.03} metalness={0.08} transparent opacity={0.28} />
+            </mesh>
+            {/* Sky backdrop behind west glass & skyline */}
+            <mesh position={[localWestWallX - 4.2, wallH * 0.9, localOfficeCenterZ]} rotation={[0, Math.PI / 2, 0]}>
+              <planeGeometry args={[localOfficeHeight + 6, wallH * 2.4]} />
+              <meshBasicMaterial color="#c8e8ff" />
             </mesh>
             <mesh position={[localWestWallX, 0.09, localOfficeCenterZ]} receiveShadow>
               <boxGeometry args={[0.14, 0.18, localOfficeHeight]} />
@@ -976,16 +1000,16 @@ export const FloorAndWalls = memo(function FloorAndWalls({
             })}
             {Array.from({ length: 8 }).map((_, idx) => {
               const bz = localNorthWallZ + 1.2 + idx * (localOfficeHeight / 8);
-              const bh = 1.5 + ((idx * 29) % 9) * 0.22;
+              const bh = 1.6 + ((idx * 29) % 9) * 0.26;
               return (
                 <group key={`skyline-w-${idx}`} position={[localWestWallX - 1.6 - (idx % 2) * 0.8, bh / 2 - 0.1, bz]}>
                   <mesh>
                     <boxGeometry args={[0.45, bh, 1.3]} />
-                    <meshStandardMaterial color={idx % 2 === 0 ? "#1e3a5f" : "#274c77"} roughness={0.85} />
+                    <meshStandardMaterial color={idx % 3 === 0 ? "#4a7fa8" : idx % 3 === 1 ? "#5b6fa0" : "#3a6080"} roughness={0.6} />
                   </mesh>
                   <mesh position={[0.23, bh * 0.15, 0]} rotation={[0, Math.PI / 2, 0]}>
-                    <planeGeometry args={[0.85, bh * 0.55]} />
-                    <meshBasicMaterial color="#93c5fd" transparent opacity={0.18} />
+                    <planeGeometry args={[0.85, bh * 0.65]} />
+                    <meshBasicMaterial color="#c8e8ff" transparent opacity={0.32} />
                   </mesh>
                 </group>
               );
